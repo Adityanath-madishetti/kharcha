@@ -62,6 +62,8 @@ All calls server-side, routed through `lib/sarvam/client.ts`.
 - `file` is **always a list** of `(name, fileobj, mime)` tuples, even for one file.
 - Use `language`, not `language_code` — the latter is silently ignored.
 - `output_format: "md"`; `"markdown"` returns 400.
+- Extract has **no `content_type`** option — that's Parse. One call covers handwritten,
+  printed and screenshots. Proven working Dec 25 (`npm run try:docai`).
 - Async: create → poll `get_status` → `get_results`. (Parse uses `get_download_url`;
   extract does not.)
 - `job_id` is **positional** in the JS SDK: `getStatus(job.job_id)`.
