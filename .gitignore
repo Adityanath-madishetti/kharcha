@@ -31,3 +31,6 @@ test/outputs/
 
 # Testing
 /coverage
+
+# Playwright MCP snapshots
+.playwright-mcp/
