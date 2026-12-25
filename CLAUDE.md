@@ -4,7 +4,7 @@ Expense app for Indian users. Reads handwritten Indic receipts, knows what you'v
 already committed, and answers before you spend. Built for the Sarvam AI Year-End
 Hackathon, **Dec 25–29, 2026** (build done by Dec 29 night; Dec 30 is not available), track *Resolution 03: Save More Money*.
 
-Full plan: `docs/PLAN.md` · Progress: `docs/PROGRESS.md` · Decisions: `docs/DECISIONS.md`
+Full plan: `docs/PLAN.md` · Progress: `docs/PROGRESS.md` · Decisions: `docs/DECISIONS.md` · Postponed by the builder: `docs/SKIPPED-PLANS.md` (only the builder adds to it)
 
 ---
 
@@ -127,3 +127,22 @@ All calls server-side, routed through `lib/sarvam/client.ts`.
 - `test/` is a standalone API playground (FastAPI, separate venv). Only its Bulbul
   TTS path has actually run; its Doc AI and 105B code is untested. Don't treat it
   as proof those APIs work. Leave it alone; it isn't part of the app.
+
+## Subagent usage and context management
+
+- Proactively delegate context-intensive, independent
+  tasks to appropriate subagents.
+
+- Use subagents for extensive codebase exploration,
+  documentation research, test investigation and
+  independent code reviews.
+
+- Keep delegated tasks focused with clear objectives.
+
+- Ask subagents to return concise, actionable findings
+  with relevant file references.
+
+- Handle small edits and tightly coupled implementation
+  tasks directly.
+
+- Avoid unnecessary delegation and overlapping file edits.
