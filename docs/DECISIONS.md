@@ -148,3 +148,13 @@ code-mixed). Originals are never overwritten — `description` and
 cheaper API and adds a 5th product as scanner insurance. Side benefit that settled
 it: the English name becomes `normalized_name`, which largely solves the
 "టమాటా / tamatar / tomato" matching risk price memory depended on.
+
+### D22 — Next.js `cacheComponents` turned off
+**Dec 25.** The scaffold enabled it. Under it, any page reading the session cookie
+must stream behind `<Suspense>`, and route files can't declare `runtime`. Every
+page in Kharcha is per-user, so the static-shell benefit is nil and the cost is
+real. Plain dynamic rendering instead. Revisit only if a public landing page needs it.
+
+### D23 — Scanning requires sign-in
+**Dec 25.** Builder's decision. Each Doc AI call spends credits, and saving needs
+an account anyway. Judges get in through Google sign-in or, from Day 4, demo mode.

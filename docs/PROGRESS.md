@@ -29,12 +29,21 @@ the conversation. Newest day first.
 
 ### Next
 
-- [ ] Supabase: schema + RLS, email/password auth, then Google
-- [ ] Wire the live URL into Supabase Site URL / Redirect URLs and Google origins
+- [x] **Supabase schema live** (`supabase/schema.sql`, applied via `supabase db query
+  --remote`): profiles, budgets, receipts, line_items, knowledge. RLS on all five,
+  own-rows policies, grants to `authenticated` only, none to `anon`.
+- [x] **Email/password sign-in live**; "Confirm email" off (see SKIPPED-PLANS.md).
+  Scanning requires sign-in (builder's decision: it spends credits).
+- [x] **Saving live**: "Looks right — save" stores receipt + items; saved list on
+  home. Verified locally and on production; a second account sees none of the
+  first account's rows.
+- [ ] Google sign-in: wire the live URL into Supabase Site URL / Redirect URLs and
+  Google origins, then add the button
+- [ ] Optional, builder to decide: per-user daily scan cap (credit abuse guard)
 - [ ] Submit repo + live link on the leaderboard form
 - [x] Builder ran a real 1971 handwritten Telugu slip (`images/bill1.png`) on the
   live site — see Learned
-- [ ] Tonight: Supabase schema + RLS, email/password sign-in, save confirmed receipts
+
 
 ### Learned
 
@@ -53,6 +62,11 @@ the conversation. Newest day first.
   ₹3.80 entry below the subtotal), so the "difference is usually tax" note
   misleads — reword it to neutral ("₹3.80 not matched to an item"). Took **25 s**
   vs 5 s for a printed bill: the waiting state must feel alive.
+- Supabase CLI (`npx supabase@latest`, v3.8) is logged in on the builder's Mac.
+  `db query --remote=<ref>` writes need `--yes` (ask first); `--read-only` for reads.
+  Don't use `config push` for auth settings — it overwrites the whole auth config.
+- Test accounts on production: `kharcha.test1@example.com` / `kharcha.test2@…`
+  (password in neither repo nor docs; recreate freely).
 - **Deadline is Dec 29 night**, not Dec 30 (D20). **English toggle** added to Day 2
   via Sarvam Translate `mayura:v1` (D21).
 
