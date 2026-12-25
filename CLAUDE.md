@@ -124,6 +124,9 @@ All calls server-side, routed through `lib/sarvam/client.ts`.
   `web-design-guidelines`) rather than guessing at API shapes.
 - Update `docs/PROGRESS.md` at every meaningful milestone, and `docs/DECISIONS.md`
   whenever a choice is made that a future session would otherwise relitigate.
+- Keep the `docs/ARCHITECTURE.md` diagrams in sync whenever the architecture
+  changes (use the `c4-architecture` and `mermaid-diagrams` skills); move items
+  out of its "Planned" section only once they are built.
 - `test/` is a standalone API playground (FastAPI, separate venv). Only its Bulbul
   TTS path has actually run; its Doc AI and 105B code is untested. Don't treat it
   as proof those APIs work. Leave it alone; it isn't part of the app.

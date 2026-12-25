@@ -34,3 +34,6 @@ test/outputs/
 
 # Playwright MCP snapshots
 .playwright-mcp/
+
+# Supabase CLI local state
+supabase/.temp/

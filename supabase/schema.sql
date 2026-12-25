@@ -34,7 +34,7 @@ create table if not exists public.receipts (
   receipt_date date,
   total        numeric(12, 2) not null check (total >= 0),
   image_path   text,                    -- Supabase Storage path, when kept
-  raw          jsonb,                   -- untouched Doc AI output, for debugging
+  raw          jsonb,                   -- the draft as confirmed by the user, for debugging
   created_at   timestamptz not null default now()
 );
 create index if not exists receipts_user_date_idx on public.receipts (user_id, receipt_date desc);
