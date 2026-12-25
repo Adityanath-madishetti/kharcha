@@ -19,15 +19,20 @@ the conversation. Newest day first.
   between items and total is CGST + SGST on the bill, not an extraction error.
   Run one yourself: `npm run try:docai -- <image> [basic|advanced] [total]`.
 - `.env.local` holds `SARVAM_API_KEY` (copied from `test/.env`, gitignored, 600).
+- **Public repo**: https://github.com/Adityanath-madishetti/kharcha (pushed 17:00 IST).
+- **Live**: https://kharcha-black-nu.vercel.app — Vercel project imported from the
+  repo, `SARVAM_API_KEY` set for Production + Preview. Pushes to `main` auto-deploy.
+- **Working slice is live**: `/api/receipts/parse` (upload → Doc AI → draft, never
+  saves) and a mobile capture screen (`components/capture.tsx`) that downscales
+  photos under Vercel's 4.5 MB body cap and shows merchant, total, items, and a
+  note when items ≠ total. Verified on production with the sample bill.
 
 ### Next
 
-- [ ] Public GitHub repo + push (needs the builder's go-ahead and a repo name)
-- [ ] Vercel import + `SARVAM_API_KEY` env var → first live deploy
 - [ ] Supabase: schema + RLS, email/password auth, then Google
 - [ ] Wire the live URL into Supabase Site URL / Redirect URLs and Google origins
-- [ ] Capture page: upload → `/api/receipts/parse` → items on screen, live
-- [ ] Run the builder's handwritten slips through `try:docai`
+- [ ] Submit repo + live link on the leaderboard form
+- [ ] Run the builder's handwritten slips through the live capture screen
 
 ### Learned
 
@@ -37,6 +42,9 @@ the conversation. Newest day first.
   trying first on handwritten slips.
 - Add a tax field to the schema on Day 2 so the confirm screen can reconcile
   subtotal + tax = total.
+- The scaffold enables `cacheComponents`, which **rejects `export const runtime`**
+  in route files. Node is the default runtime; just omit it. `maxDuration` is fine.
+- Playwright MCP writes to `.playwright-mcp/` in the repo — gitignored.
 
 ---
 
