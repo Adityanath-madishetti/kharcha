@@ -37,6 +37,12 @@ the conversation. Newest day first.
 - [x] **Saving live**: "Looks right — save" stores receipt + items; saved list on
   home. Verified locally and on production; a second account sees none of the
   first account's rows.
+- [x] **Sarvam key rotated** everywhere (Vercel, now saved as Secret; `.env.local`;
+  `test/.env`) after the old one appeared in a screenshot. Verified locally and live.
+- [x] **Architecture doc**: `docs/ARCHITECTURE.md` (C4 context + containers, scan
+  sequence, ER, dashed "planned"). Skills `c4-architecture` + `mermaid-diagrams`
+  installed from `softaworks/agent-toolkit` (reviewed: markdown only, pinned in
+  `skills-lock.json`).
 - [ ] Google sign-in: wire the live URL into Supabase Site URL / Redirect URLs and
   Google origins, then add the button
 - [ ] Optional, builder to decide: per-user daily scan cap (credit abuse guard)
