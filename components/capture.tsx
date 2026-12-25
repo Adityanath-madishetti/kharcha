@@ -1,15 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
-
-type Item = { name: string; quantity?: string; unit_price?: number; amount?: number };
-type Receipt = {
-  source_type?: string;
-  merchant?: string;
-  date?: string;
-  total?: number;
-  items?: Item[];
-};
+import { useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { saveReceipt } from "@/app/actions";
+import type { DraftReceipt as Receipt } from "@/lib/receipts";
 
 type State =
   | { kind: "idle" }
@@ -124,13 +118,43 @@ export function Capture() {
         </p>
       )}
 
-      {state.kind === "done" && <Result receipt={state.receipt} elapsedMs={state.elapsedMs} />}
+      {state.kind === "done" && (
+        <Result
+          receipt={state.receipt}
+          elapsedMs={state.elapsedMs}
+          onSaved={() => setState({ kind: "idle" })}
+        />
+      )}
     </div>
   );
 }
 
-function Result({ receipt, elapsedMs }: { receipt: Receipt; elapsedMs: number }) {
+function Result({
+  receipt,
+  elapsedMs,
+  onSaved,
+}: {
+  receipt: Receipt;
+  elapsedMs: number;
+  onSaved: () => void;
+}) {
+  const router = useRouter();
+  const [saving, startSaving] = useTransition();
+  const [saveError, setSaveError] = useState<string | null>(null);
   const items = receipt.items ?? [];
+
+  function save() {
+    setSaveError(null);
+    startSaving(async () => {
+      const res = await saveReceipt(receipt);
+      if (res.ok) {
+        onSaved();
+        router.refresh();
+      } else {
+        setSaveError(res.error);
+      }
+    });
+  }
   const itemSum = items.reduce((s, i) => s + (i.amount ?? 0), 0);
   const gap = receipt.total != null && items.length ? receipt.total - itemSum : 0;
 
@@ -174,12 +198,27 @@ function Result({ receipt, elapsedMs }: { receipt: Receipt; elapsedMs: number })
 
       {items.length > 0 && Math.abs(gap) >= 1 && (
         <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
-          Items add up to {inr(itemSum)}; the bill says {inr(receipt.total!)}. The{" "}
-          {inr(Math.abs(gap))} difference is usually tax, a discount or rounding.
+          Items add up to {inr(itemSum)}; the bill says {inr(receipt.total!)}.{" "}
+          {inr(Math.abs(gap))} isn&apos;t matched to an item — it may be tax, a discount, or a
+          line that wasn&apos;t read.
         </p>
       )}
 
       <p className="text-xs text-stone-400">Read in {(elapsedMs / 1000).toFixed(1)}s by Sarvam Vision.</p>
+
+      {saveError && (
+        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">
+          {saveError}
+        </p>
+      )}
+      <button
+        type="button"
+        onClick={save}
+        disabled={saving || receipt.total == null}
+        className="min-h-12 rounded-xl bg-stone-900 px-6 font-semibold text-white transition hover:bg-stone-800 active:scale-[0.98] disabled:opacity-50"
+      >
+        {saving ? "Saving…" : "Looks right — save"}
+      </button>
     </section>
   );
 }

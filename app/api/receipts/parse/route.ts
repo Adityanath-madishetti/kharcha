@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { extractReceipt } from "@/lib/sarvam/docai";
 import { safeErrorMessage } from "@/lib/sarvam/client";
+import { currentUserId } from "@/lib/supabase/server";
 
 // Upload → Sarvam Doc AI (sarvam-vision-v1) → typed receipt draft.
 // Nothing is saved here: the client shows a confirm-and-correct screen first.
@@ -12,6 +13,11 @@ const ACCEPTED = new Set(["image/jpeg", "image/png", "image/webp", "application/
 const MAX_BYTES = 4 * 1024 * 1024;
 
 export async function POST(req: Request) {
+  // Signed-in users only: every call spends Sarvam credits.
+  if (!(await currentUserId())) {
+    return NextResponse.json({ error: "Sign in to scan receipts." }, { status: 401 });
+  }
+
   let form: FormData;
   try {
     form = await req.formData();
