@@ -43,7 +43,7 @@ Keep literal model strings visible in source (`sarvam-vision-v1`, `saaras:v4`, `
 
 ### Language stance
 
-Pan-Indian, not Hindi-only. Bulbul speaks 11 languages, **5 of them South Indian**. **Telugu is the demo default; Hindi secondary.** All 11 are first-class in the UI.
+Pan-Indian, not Hindi-only. Bulbul speaks 11 languages, **5 of them South Indian**. **English is always shown; the user adds one extra language (D25).** Telugu is the demo default (the demo account uses it); Hindi next. Bill contents keep their original script.
 
 ### Scoring context
 
@@ -320,6 +320,7 @@ Target 3–6 commits daily, spread across the day. Never one batch at midnight.
 - **Manual entry + edit/delete**, reusing that same table with blank fields. ~1 hour, no Sarvam call. **Build it today, not Day 3** — it's the safety net if voice gets cut, and the app must never be unusable for cash spending.
 - Save to Supabase; expense list.
 - `lib/pricing.ts`: price history, per-item median, overcharge flag at log time.
+- **Design applied (D24)**: the "Festive khata" direction from the design canvas — theme tokens, sign-in, home, add flow, reading and error screens, confirm-and-correct, saved bill, all spending.
 - **Show in English** toggle on the confirm screen: `lib/sarvam/translate.ts`, store `description_en` / `merchant_en`, derive `normalized_name` from it.
 - Error handling for blurry, rotated, non-receipt images — judges will upload garbage.
 - → Still 1 product integrated, but the app becomes *useful* today. **If this finishes early, pull the knowledge input forward from Day 3** — Day 3 is the overloaded one.
@@ -332,7 +333,7 @@ The heaviest day. Two things land together because they share a pipeline.
 - **`lib/budget.ts`** — "what's left" now subtracts upcoming commitments and goal set-aside. The home number becomes true.
 - **`/api/ask`** — question (typed or spoken) → answer that cites budget, commitments, goals and context → spoken reply.
 - Speak-an-expense path (no receipt).
-- **Language picker as a first-class feature** — all 11 Bulbul languages in native script, device-locale default, falling back to `te-IN`. Input accepts all 22 Saaras languages. Verify Telugu audio yourself.
+- **Language picker** (D25) — English is always shown; the user picks one optional extra language (Telugu, Hindi, Tamil, Kannada, Malayalam to start), shown in its own script beside English. Fixed UI strings translated once by script via Sarvam Translate (`mayura:v1`) and committed. Ask answers are written and spoken in the chosen language. Input accepts all 22 Saaras languages. Verify Telugu audio yourself.
 - **First social post**: 20s recording of one spoken sentence becoming a structured commitment, then an intervention answer citing it. Tag @SarvamAI and @SarvamForDevs.
 - → **4 products integrated** (Doc AI, Saaras, Bulbul, 105B). Points cap at 30 regardless; the 4th is insurance against the scanner missing one. Two build days remain (Dec 28–29).
 

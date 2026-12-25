@@ -158,3 +158,33 @@ real. Plain dynamic rendering instead. Revisit only if a public landing page nee
 ### D23 — Scanning requires sign-in
 **Dec 25.** Builder's decision. Each Doc AI call spends credits, and saving needs
 an account anyway. Judges get in through Google sign-in or, from Day 4, demo mode.
+
+### D24 — Visual direction C, "Festive khata"
+**Dec 26.** Two directions were mocked (A: khata ledger, B: signboard); the builder
+developed a third in the design canvas — plum `#9E1B4F` header band with a
+marigold toran and scalloped edge, cream `#FFF6E9` page, marigold `#FFC21A`
+offset shadows under hard-bordered cards, Baloo 2 type — and drew every screen in
+it. Chosen because it reads as Indian household finance at a glance without
+looking templated. All tokens live in `app/globals.css`, so tweaks are one line.
+Baloo Tammudu 2 (the family's Telugu cut) replaces Noto Sans Telugu so mixed
+lines match. Missing screens are designed in the canvas first, then built.
+
+### D25 — Interface language: English always, plus one optional extra
+**Dec 26.** The builder's request, replacing "Telugu primary". A new user sees
+English only; they may pick one extra language (Telugu, Hindi, Tamil, Kannada,
+Malayalam to start), shown beside English wherever the design pairs them. Fixed
+UI strings are translated once by a script using Sarvam Translate (`mayura:v1`)
+and committed, so there is no runtime call. Bill contents keep their original
+script. The demo account is set to Telugu. `profiles.preferred_language` will
+default to null (English only) instead of `te-IN`.
+
+### D26 — Categories per item, assigned by Sarvam
+**Dec 26.** Builder accepted the default. Doc AI's schema gets a fixed category
+per line item, so a supermarket bill with groceries and soap counts each
+correctly; a saved bill shows its main category. Total-only entries (UPI, typed)
+need a bill-level category — to be settled when the categories land.
+
+### D27 — Goals show the monthly set-aside, not a saved balance
+**Dec 26.** Builder accepted the default. Showing "₹14,000 saved" would need a way
+to log money put aside, which isn't planned. Goals show "setting aside ₹2,000 a
+month" instead. "Things it has noticed" stays, built later from price memory.
