@@ -1,5 +1,13 @@
 {
   "skills": {
+    "c4-architecture": {
+      "commit": "3027f20f3181758385a1bb8c022d4041dfb4de84",
+      "computedHash": "2528e8ea65472b188f160cd95ae6737d6305b8afb6c384a3cc48fcd5284ae768",
+      "installMode": "copy",
+      "skillPath": "skills/c4-architecture/SKILL.md",
+      "source": "softaworks/agent-toolkit",
+      "sourceType": "github"
+    },
     "chat": {
       "commit": "bb6d01a079192b619e598414b716d62cc1dd7f14",
       "computedHash": "2846d5beaa59e0cad351d9c998f7aa9c82ef925aec02dc30df9ff96721af2f5a",
@@ -12,6 +20,14 @@
       "computedHash": "a4d0abb7b408cf98ca8e037354347dc00d33995327a8928e7d24e1abcf48faa4",
       "skillPath": "doc-ai/SKILL.md",
       "source": "sarvamai/skills",
+      "sourceType": "github"
+    },
+    "mermaid-diagrams": {
+      "commit": "3027f20f3181758385a1bb8c022d4041dfb4de84",
+      "computedHash": "c425d7bc17756e5c0538e57286a008b18a45d0967401695c003692badf0cb37a",
+      "installMode": "copy",
+      "skillPath": "skills/mermaid-diagrams/SKILL.md",
+      "source": "softaworks/agent-toolkit",
       "sourceType": "github"
     },
     "supabase": {
