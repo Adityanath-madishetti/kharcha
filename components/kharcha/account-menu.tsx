@@ -1,0 +1,71 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { BookOpen, CircleHelp, Globe, LogOut, UserRound } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { signOut } from "@/app/login/actions";
+
+const item = "flex min-h-[54px] cursor-pointer items-center gap-3 rounded-none px-3.5 text-base font-bold text-ink focus:bg-cream";
+
+export function AccountMenu({ email, initials }: { email: string; initials: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+    {open && <div aria-hidden="true" className="fixed inset-0 z-40 bg-ink/45" />}
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger
+        aria-label="Profile and settings"
+        className="size-11 flex-none rounded-full border-2 border-marigold bg-transparent font-extrabold text-marigold data-[state=open]:bg-marigold data-[state=open]:text-plum"
+      >
+        {initials}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        sideOffset={10}
+        className="w-[290px] overflow-hidden rounded-[18px] border-2 border-ink bg-white p-0 shadow-[0_6px_0_#ffc21a] ring-0"
+      >
+        <div className="flex items-center gap-3 border-b-[1.5px] border-dashed border-line bg-cream p-3.5">
+          <span aria-hidden="true" className="flex size-11 flex-none items-center justify-center rounded-full bg-plum font-extrabold text-marigold">
+            {initials}
+          </span>
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate text-base font-extrabold">{email}</span>
+            <span className="text-[13px] text-muted-ink">Signed in with email</span>
+          </span>
+        </div>
+        <div className="py-1">
+          <DropdownMenuItem disabled className={item}>
+            <Globe className="size-[22px]" />
+            <span className="flex flex-col">
+              Language
+              <span className="text-[13px] font-medium text-muted-ink">English · more coming soon</span>
+            </span>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild className={item}>
+            <Link href="/knows" className="no-underline"><UserRound className="size-[22px]" />What Kharcha knows</Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild className={item}>
+            <Link href="/spending" className="no-underline"><BookOpen className="size-[22px]" />All spending</Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled className={item}>
+            <CircleHelp className="size-[22px]" />Help
+          </DropdownMenuItem>
+        </div>
+        <DropdownMenuSeparator className="m-0 border-t-[1.5px] border-dashed border-line bg-transparent" />
+        <form action={signOut} className="py-1">
+          <DropdownMenuItem asChild className={`${item} w-full text-danger focus:text-danger`}>
+            <button type="submit"><LogOut className="size-[22px] text-danger" />Sign out</button>
+          </DropdownMenuItem>
+        </form>
+      </DropdownMenuContent>
+    </DropdownMenu>
+    </>
+  );
+}

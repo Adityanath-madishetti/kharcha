@@ -40,3 +40,19 @@ export function cleanDraft(d: DraftReceipt) {
     items,
   };
 }
+
+export const SOURCE_LABEL: Record<string, string> = {
+  handwritten_slip: "Handwritten slip",
+  printed_receipt: "Printed bill",
+  payment_screenshot: "UPI screenshot",
+  bank_sms: "Bank SMS",
+  food_delivery: "Food delivery order",
+  other: "Bill",
+};
+
+// How a saved entry got into the khata, for list rows: "printed bill", "typed".
+export function originLabel(source: string, sourceType: string | null) {
+  if (source === "manual") return "typed";
+  if (source === "voice") return "spoken";
+  return (SOURCE_LABEL[sourceType ?? ""] ?? "photo").toLowerCase();
+}

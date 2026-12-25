@@ -1,74 +1,182 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Capture } from "@/components/capture";
+import { ChevronRight, Mic, PenLine, ScanLine } from "lucide-react";
+import { AccountMenu } from "@/components/kharcha/account-menu";
+import { Band } from "@/components/kharcha/band";
+import { BottomNav } from "@/components/kharcha/bottom-nav";
+import { BudgetForm } from "@/components/kharcha/budget-form";
+import { EntryRow } from "@/components/kharcha/entry-row";
+import { Screen, Soon, inr } from "@/components/kharcha/ui";
+import { effectiveDate, monthName, relativeDay } from "@/lib/dates";
+import { loadHome } from "@/lib/khata";
 import { supabaseServer } from "@/lib/supabase/server";
-import { signOut } from "./login/actions";
-
-type SavedReceipt = {
-  id: string;
-  merchant: string | null;
-  receipt_date: string | null;
-  total: number;
-  source_type: string | null;
-  created_at: string;
-  line_items: { count: number }[];
-};
-
-const inr = (n: number) => "₹" + Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 
 export default async function Home() {
   const supabase = await supabaseServer();
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth?.claims?.sub) redirect("/login");
+  const email = (auth.claims.email as string) ?? "";
+  const initials = email.slice(0, 2).toUpperCase() || "ME";
 
-  const { data: receipts } = await supabase
-    .from("receipts")
-    .select("id, merchant, receipt_date, total, source_type, created_at, line_items(count)")
-    .order("created_at", { ascending: false })
-    .limit(20)
-    .returns<SavedReceipt[]>();
+  const h = await loadHome();
+  const month = monthName(h.month.start);
+  const daysText = `${h.month.daysLeft} day${h.month.daysLeft === 1 ? "" : "s"} left`;
+  const menu = <AccountMenu email={email} initials={initials} />;
+
+  const recent = h.recent.length > 0 && (
+    <section aria-label="Recent" className="flex flex-col">
+      <div className="mb-1 flex items-baseline justify-between">
+        <h2 className="text-[19px] font-extrabold text-plum">Recent</h2>
+        <Link href="/spending" className="text-sm font-bold">See all</Link>
+      </div>
+      {h.recent.map((r) => (
+        <EntryRow
+          key={r.id}
+          e={{ ...r, itemCount: r.line_items?.[0]?.count ?? 0 }}
+          when={relativeDay(effectiveDate(r.receipt_date, r.created_at), h.today)}
+        />
+      ))}
+    </section>
+  );
+
+  // New account: no budget yet. Set one, then add the first kharcha.
+  if (h.budget == null) {
+    return (
+      <Screen>
+        <Band title="Kharcha" subtitle="Let's start your khata" right={menu} />
+        <main className="flex flex-1 flex-col gap-[22px] px-5 pt-1.5 pb-5">
+          <BudgetForm monthLabel={month} />
+          <section aria-label="Step 2" className="flex flex-col gap-2.5">
+            <span className="text-[13px] font-extrabold text-plum">Step 2</span>
+            <h2 className="text-xl leading-tight font-extrabold">Add your first kharcha</h2>
+            <QuickAdd />
+          </section>
+          {recent || (
+            <div className="flex items-center gap-3.5 rounded-2xl border-2 border-dashed border-line p-3.5">
+              <svg width="52" height="64" viewBox="0 0 52 64" aria-hidden="true" className="flex-none">
+                <rect x="3" y="3" width="46" height="58" rx="5" fill="#D9261C" />
+                <rect x="3" y="3" width="46" height="10" rx="5" fill="#A8170F" />
+                <line x1="0" y1="26" x2="52" y2="26" stroke="#FFC21A" strokeWidth="4" />
+                <circle cx="26" cy="42" r="9" fill="#FFF6E9" />
+              </svg>
+              <p className="text-[15px] leading-snug text-muted-ink">
+                Your khata is empty. Everything you add will show up here, day by day.
+              </p>
+            </div>
+          )}
+        </main>
+        <BottomNav current="/" />
+      </Screen>
+    );
+  }
+
+  const over = (h.left ?? 0) < 0;
+  const spentFlex = Math.min(h.spent, h.budget);
+  const leftFlex = Math.max(h.left ?? 0, 0);
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-8 px-5 py-8">
-      <header className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-bold tracking-tight">Kharcha</h1>
-          <p className="text-sm text-stone-500">{auth.claims.email as string}</p>
+    <Screen>
+      <Band title="Kharcha" subtitle={`${month} khata · ${daysText}`} right={menu} as="section">
+        <div className="flex flex-col gap-4 px-5 pt-4">
+          <div className="flex flex-col">
+            <span className="text-base font-medium text-blush">{over ? "Over budget by" : "Left to spend"}</span>
+            <span className="text-[clamp(56px,20vw,84px)] leading-[0.95] font-extrabold text-white tabular-nums">
+              {inr(Math.abs(h.left ?? 0))}
+            </span>
+            <span className="mt-1.5 text-base font-medium">
+              {h.perDay != null ? (
+                <><b className="text-marigold">{inr(h.perDay)} a day</b> until the {h.month.daysInMonth}{ordinal(h.month.daysInMonth)}</>
+              ) : over ? (
+                <>You&apos;ve spent {inr(h.spent)} of {inr(h.budget)}</>
+              ) : (
+                <>Nothing left for the rest of {month}</>
+              )}
+            </span>
+          </div>
+          <div className="flex flex-col gap-2.5">
+            <div
+              role="img"
+              aria-label={`${month} budget of ${inr(h.budget)}: ${inr(h.spent)} spent, ${inr(leftFlex)} left`}
+              className="flex h-[22px] overflow-hidden rounded-full border-2 border-cream"
+            >
+              {spentFlex > 0 && <span className="bg-marigold" style={{ flex: spentFlex }} />}
+              {leftFlex > 0 && <span className="border-l-2 border-cream bg-plum" style={{ flex: leftFlex }} />}
+            </div>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm font-medium">
+              <span className="flex items-center gap-2"><span className="size-3 rounded-full bg-marigold" />Spent {inr(h.spent)}</span>
+              <span className="flex items-center gap-2"><span className="size-3 rounded-full border-2 border-cream" />Budget {inr(h.budget)}</span>
+            </div>
+          </div>
         </div>
-        <form action={signOut}>
-          <button className="min-h-10 rounded-lg px-3 text-sm text-stone-600 hover:bg-stone-100">
-            Sign out
-          </button>
-        </form>
-      </header>
+      </Band>
 
-      <Capture />
+      <main className="flex flex-1 flex-col gap-[22px] px-5 pt-2.5 pb-5">
+        <section aria-label="Add an expense" className="flex flex-col gap-2.5 rounded-[20px] border-2 border-ink bg-white p-3.5 shadow-khata">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-[19px] font-extrabold text-plum">Add a kharcha</h2>
+            <span className="text-[13px] font-medium text-muted-ink">Pick any way</span>
+          </div>
+          <Link href="/add" className="flex min-h-[82px] items-center gap-3.5 rounded-[14px] bg-plum px-3.5 py-3 text-white no-underline hover:bg-plum-deep hover:text-white">
+            <span className="flex size-[52px] flex-none items-center justify-center rounded-[14px] bg-marigold text-plum-deep">
+              <ScanLine className="size-7" />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-xl leading-tight font-extrabold">Scan it</span>
+              <span className="text-[13px] leading-snug font-medium text-blush">Printed bill, handwritten slip or UPI screenshot</span>
+            </span>
+            <ChevronRight className="size-5 flex-none" strokeWidth={2.2} />
+          </Link>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div aria-disabled="true" className="flex cursor-not-allowed flex-col items-start gap-2 rounded-[14px] border-2 border-ink bg-cream p-3 opacity-60">
+              <span className="flex size-[42px] items-center justify-center rounded-xl bg-marigold-soft text-marigold-ink"><Mic className="size-[22px]" /></span>
+              <span className="flex flex-col">
+                <span className="text-[17px] leading-tight font-extrabold">Say it</span>
+                <span className="text-[13px] leading-snug font-medium text-muted-ink">Coming soon</span>
+              </span>
+            </div>
+            <Link href="/add?mode=type" className="flex flex-col items-start gap-2 rounded-[14px] border-2 border-ink bg-cream p-3 text-ink no-underline hover:text-ink">
+              <span className="flex size-[42px] items-center justify-center rounded-xl bg-mint text-mint-ink"><PenLine className="size-[22px]" /></span>
+              <span className="flex flex-col">
+                <span className="text-[17px] leading-tight font-extrabold">Type it</span>
+                <span className="text-[13px] leading-snug font-medium text-muted-ink">Amount and a short note</span>
+              </span>
+            </Link>
+          </div>
+        </section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">Saved</h2>
-        {receipts && receipts.length > 0 ? (
-          <ul className="flex flex-col divide-y divide-stone-200 rounded-2xl border border-stone-200 bg-white">
-            {receipts.map((r) => {
-              const count = r.line_items?.[0]?.count ?? 0;
-              return (
-                <li key={r.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">{r.merchant || "Unknown shop"}</span>
-                    <span className="text-xs text-stone-500">
-                      {r.receipt_date ?? new Date(r.created_at).toISOString().slice(0, 10)}
-                      {count ? ` · ${count} item${count === 1 ? "" : "s"}` : " · total only"}
-                    </span>
-                  </span>
-                  <span className="shrink-0 font-semibold tabular-nums">{inr(r.total)}</span>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="rounded-2xl border border-dashed border-stone-300 p-6 text-center text-sm text-stone-500">
-            Nothing saved yet. Scan a bill above and tap Save.
+        {recent || (
+          <p className="rounded-2xl border-2 border-dashed border-line p-4 text-[15px] text-muted-ink">
+            Nothing added in {month} yet. Scan a bill or type an amount to start.
           </p>
         )}
-      </section>
-    </main>
+      </main>
+      <BottomNav current="/" />
+    </Screen>
   );
+}
+
+function QuickAdd() {
+  const tile =
+    "flex h-[100px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-ink bg-white text-[15px] font-extrabold text-ink no-underline hover:text-ink";
+  return (
+    <div className="grid grid-cols-3 gap-2.5">
+      <Link href="/add" className={tile}>
+        <span className="flex size-11 items-center justify-center rounded-xl bg-plum text-white"><ScanLine className="size-6" /></span>
+        Snap a bill
+      </Link>
+      <div aria-disabled="true" className={`${tile} cursor-not-allowed text-center leading-tight opacity-60`}>
+        <span className="flex size-11 items-center justify-center rounded-xl bg-marigold text-plum-deep"><Mic className="size-6" /></span>
+        <span>Say it<br /><Soon>soon</Soon></span>
+      </div>
+      <Link href="/add?mode=type" className={tile}>
+        <span className="flex size-11 items-center justify-center rounded-xl bg-teal text-white"><PenLine className="size-6" /></span>
+        Type it
+      </Link>
+    </div>
+  );
+}
+
+function ordinal(n: number) {
+  if (n % 100 >= 11 && n % 100 <= 13) return "th";
+  return ["th", "st", "nd", "rd"][n % 10] ?? "th";
 }
