@@ -32,7 +32,9 @@ the conversation. Newest day first.
 - [ ] Supabase: schema + RLS, email/password auth, then Google
 - [ ] Wire the live URL into Supabase Site URL / Redirect URLs and Google origins
 - [ ] Submit repo + live link on the leaderboard form
-- [ ] Run the builder's handwritten slips through the live capture screen
+- [x] Builder ran a real 1971 handwritten Telugu slip (`images/bill1.png`) on the
+  live site — see Learned
+- [ ] Tonight: Supabase schema + RLS, email/password sign-in, save confirmed receipts
 
 ### Learned
 
@@ -45,6 +47,14 @@ the conversation. Newest day first.
 - The scaffold enables `cacheComponents`, which **rejects `export const runtime`**
   in route files. Node is the default runtime; just omit it. `maxDuration` is fine.
 - Playwright MCP writes to `.playwright-mcp/` in the repo — gitignored.
+- **1971 handwritten Telugu slip** (faded, cramped): all 13 item names came back in
+  Telugu script, line amounts summed to ₹40.75 exactly as the slip's own subtotal,
+  and the ₹44.55 total and 19-05-1971 date were right. **Missed one line** (the
+  ₹3.80 entry below the subtotal), so the "difference is usually tax" note
+  misleads — reword it to neutral ("₹3.80 not matched to an item"). Took **25 s**
+  vs 5 s for a printed bill: the waiting state must feel alive.
+- **Deadline is Dec 29 night**, not Dec 30 (D20). **English toggle** added to Day 2
+  via Sarvam Translate `mayura:v1` (D21).
 
 ---
 

@@ -2,7 +2,7 @@
 
 ## Context
 
-**Kharcha** is a submission for the Sarvam AI Year-End Hackathon (build window **Dec 25–30, 2026**), entered under **Resolution 03: Save More Money**.
+**Kharcha** is a submission for the Sarvam AI Year-End Hackathon (build window **Dec 25–29, 2026**; final build done by Dec 29 night), entered under **Resolution 03: Save More Money**.
 
 ### The problem
 
@@ -53,7 +53,9 @@ Pan-Indian, not Hindi-only. Bulbul speaks 11 languages, **5 of them South Indian
 
 ### Scheduling note
 
-**Dec 24 is prep only, nothing pushed.** The organisers' scanner checks commits fall inside Dec 25–30; committing early works against us. All five build days intact.
+**Dec 24 is prep only, nothing pushed.** The organisers' scanner checks commits fall inside the window; committing early works against us.
+
+**Deadline correction (Dec 25):** the build must be finished by **Dec 29 night** — Dec 30 is not available. The buffer day is gone. The builder is available near-continuously for the 40 hours from Dec 25 evening, which is used to pull work forward and win back slack.
 
 ---
 
@@ -90,6 +92,7 @@ The test for every feature: *would someone use this in week two?*
 | **Context** | Free-text notes in your own words, fed into every judgment. | Soft knowledge that can't be computed. This is where the LLM genuinely earns its place, and where voice input stops being decorative. |
 | **Snap a slip** | Camera/upload → Doc AI `extract()` → typed line items. Handwritten, printed (including faded thermal) and mixed all go through the same `extract()` call — it has no `content_type` option (that belongs to Parse). | Removes the step that kills every other tracker. Printed is the everyday case; handwritten Telugu is the differentiator nothing else handles. |
 | **Upload a payment screenshot** | A UPI confirmation (GPay/PhonePe/Paytm), a Swiggy/Zomato order summary, or a bank debit SMS → same endpoint, same confirm screen. | Most Indian spending is now UPI and leaves no paper at all — but it leaves a screenshot. Costs nothing extra to support. **UPI and bank-SMS screenshots give merchant + total but no line items**, so they feed the budget and ledger but not price memory; the schema must treat "total only" as a valid result, not a failure. Food-delivery summaries do carry line items. |
+| **Show in English** | A toggle on the confirm screen (and on any saved receipt) that switches item names and shop name to English via Sarvam Translate. **Both versions are stored** — the original script is never overwritten. | Many people read Telugu or Hindi fine but still prefer English for lists and numbers. Costs fractions of a paisa. It also gives every item an English name, which becomes the key price memory uses to match "టమాటా", "tamatar" and "tomato". |
 | **Confirm & correct** | Parsed items in an editable table before saving; one tap to fix a misread amount. | OCR is never perfect. An app that silently saves wrong numbers is worse than useless. **This single screen is what makes it trustworthy.** |
 | **Price memory** | Per-item price history across shops, with your median. Flags "₹40 — you usually pay ₹28 here" at log time. | Only possible because Doc AI gives item-level data from handwritten Indic slips. Gets smarter with use. |
 | **Cheaper basket** | "Your usual basket costs ₹340/month more at this shop." | Turns price memory into a decision. |
@@ -142,7 +145,7 @@ The Analysis tab compares spending against a baseline. **That baseline is never 
 
 ## Architecture
 
-**Stack:** Next.js 15 (App Router) + TypeScript + Tailwind + shadcn/ui, on Vercel. Supabase for Postgres, file storage, magic-link auth.
+**Stack:** Next.js 16 (App Router) + TypeScript + Tailwind + shadcn/ui, on Vercel. Supabase for Postgres, file storage, and auth (Google + email/password).
 
 All Sarvam calls run in **server-side route handlers** — `SARVAM_API_KEY` never reaches the browser.
 
@@ -152,6 +155,7 @@ Phone browser
   ├─ camera → POST /api/receipts/parse
   │             ├→ Supabase Storage (image)
   │             ├→ Doc AI extract()  (schema → typed line items, direct from image)
+  │             ├→ Sarvam Translate  (item + shop names → English, stored alongside)
   │             └→ price check vs history → flag overcharges
   │                    ↓  confirm & correct screen  ↓
   │                  Supabase Postgres
@@ -176,6 +180,7 @@ Phone browser
 |---|---|
 | `lib/sarvam/client.ts` | Shared wrapper: base `https://api.sarvam.ai`, `api-subscription-key` header, typed errors, retry/backoff. All Sarvam calls route through here. |
 | `lib/sarvam/docai.ts` | `extractReceipt(file)` — `extract()` with schema, poll, `get_results`. |
+| `lib/sarvam/translate.ts` | `toEnglish(names[])` — Sarvam Translate (`mayura:v1`, source `auto` → `en-IN`). Batches a receipt's names in one call. |
 | `lib/sarvam/stt.ts` | `transcribe(audio, lang)` — Saaras. |
 | `lib/sarvam/tts.ts` | `speak(text, lang)` — Bulbul; language→persona map; base64 decode. |
 | `lib/languages.ts` | The 11 Bulbul languages, native-script labels (తెలుగు, தமிழ், ಕನ್ನಡ…). Single source of truth. |
@@ -217,15 +222,15 @@ knowledge    (id uuid PK, user_id,
               active boolean default true,
               source text,            -- 'voice' | 'text'
               created_at)
-receipts     (id uuid PK, user_id, image_path, merchant, receipt_date, total numeric,
+receipts     (id uuid PK, user_id, image_path, merchant, merchant_en text, receipt_date, total numeric,
               source text,            -- 'photo' | 'voice' | 'manual'
               created_at)
-line_items   (id uuid PK, receipt_id, description, normalized_name text,
+line_items   (id uuid PK, receipt_id, description, description_en text, normalized_name text,
               amount numeric, quantity text, unit_price numeric,
               category text, is_corrected boolean default false)
 ```
 
-`normalized_name` is what makes price memory work — "tomato", "టమాటా", "tamatar" must collapse to one key. Normalise on save with a lookup table plus the user's own corrections; if it proves unreliable, fall back to exact-match within a merchant (narrower but honest). **Row-level security on every table.**
+`normalized_name` is what makes price memory work — "tomato", "టమాటా", "tamatar" must collapse to one key. **Derive it from `description_en`** (the Sarvam Translate output, lower-cased and trimmed), plus the user's own corrections; if it proves unreliable, fall back to exact-match within a merchant (narrower but honest). **Row-level security on every table.**
 
 ---
 
@@ -252,6 +257,11 @@ Confirmed from installed skills (`.claude/skills/`) and `docs.sarvam.ai`. Base `
 - **The roster changed in Oct 2026** — do not hardcode from memory. An unknown speaker returns 400 *with the live list*, so verification is one bad request away. Confirm Telugu + Hindi IDs on Dec 24.
 - `ml-IN`/`od-IN` have no dedicated personas but work when `language_code` is set.
 - `text` max 2,500 chars. Response `audios` is an array of **base64 strings**.
+
+**Sarvam Translate** — `client.text.translate()` / `POST /translate`
+- `model: "mayura:v1"` — supports `source_language_code: "auto"` and code-mixed input, which is what slips are. Target `en-IN`. Max 1,000 chars per call, so one call covers a receipt's item names joined by newlines.
+- `sarvam-translate:v1` covers all 22 languages but is formal-only and has no auto-detect — the fallback for languages mayura lacks.
+- A 5th product. Points still cap at 3; this is insurance, and it earns its place by feeding price memory.
 
 **Sarvam 105B** — `POST /v1/chat/completions`
 - `model: "sarvam-105b"`. Supports tool calling, streaming, and `response_format: {type: "json_schema", ...}` for strict structured output — that last one is what makes knowledge parsing reliable.
@@ -310,6 +320,7 @@ Target 3–6 commits daily, spread across the day. Never one batch at midnight.
 - **Manual entry + edit/delete**, reusing that same table with blank fields. ~1 hour, no Sarvam call. **Build it today, not Day 3** — it's the safety net if voice gets cut, and the app must never be unusable for cash spending.
 - Save to Supabase; expense list.
 - `lib/pricing.ts`: price history, per-item median, overcharge flag at log time.
+- **Show in English** toggle on the confirm screen: `lib/sarvam/translate.ts`, store `description_en` / `merchant_en`, derive `normalized_name` from it.
 - Error handling for blurry, rotated, non-receipt images — judges will upload garbage.
 - → Still 1 product integrated, but the app becomes *useful* today. **If this finishes early, pull the knowledge input forward from Day 3** — Day 3 is the overloaded one.
 
@@ -323,7 +334,7 @@ The heaviest day. Two things land together because they share a pipeline.
 - Speak-an-expense path (no receipt).
 - **Language picker as a first-class feature** — all 11 Bulbul languages in native script, device-locale default, falling back to `te-IN`. Input accepts all 22 Saaras languages. Verify Telugu audio yourself.
 - **First social post**: 20s recording of one spoken sentence becoming a structured commitment, then an intervention answer citing it. Tag @SarvamAI and @SarvamForDevs.
-- → **4 products integrated** (Doc AI, Saaras, Bulbul, 105B). Points cap at 30 regardless; the 4th is insurance against the scanner missing one. Three days of buffer remain.
+- → **4 products integrated** (Doc AI, Saaras, Bulbul, 105B). Points cap at 30 regardless; the 4th is insurance against the scanner missing one. Two build days remain (Dec 28–29).
 
 **If Day 3 runs long**, cut in this order: (1) speak-an-expense — **safe to cut, because manual entry shipped on Day 2**, (2) free-text *context* (keep commitments + goals), (3) the spoken reply, falling back to text. Do **not** cut the confirm card — unconfirmed LLM-parsed money is the one thing that would make the app untrustworthy.
 
@@ -350,7 +361,7 @@ Split day. **Polish is the 90% — if the morning overruns, the Analysis tab get
 
 **If the morning overruns**, drop the written note and ship the breakdown alone — still complete and honest. The note is one prompt over an existing object, so it should not be what overruns.
 
-### Day 5 — Dec 29: documentation + demo + submit
+### Day 5 — Dec 29: documentation + demo + submit — **final day, build done by night**
 - **README**: the problem, what it does, the four products and *why each is load-bearing*, architecture diagram, setup, live link, screenshots.
 - **90-second demo**, built as one continuous story rather than a feature tour:
   - **(0–25s)** The crumpled code-mixed Telugu parchi → clean categorised items, price flag firing: "₹40 — you usually pay ₹28 here."
@@ -358,10 +369,10 @@ Split day. **Polish is the 90% — if the morning overruns, the Analysis tab get
   - **(45–75s)** Ask in Telugu: *"can I afford ₹3,000 headphones?"* Spoken answer citing the budget, the rent, and the March goal. Then switch the picker to Hindi and replay to prove it isn't one-language.
   - **(75–90s)** Home screen: what's left, upcoming commitments, goal progress.
   - Subtitle all Indic audio in English so non-Telugu judges follow it.
-- Third social post. Submit while the form is quiet.
+- Third social post. **Submit by Dec 29 evening** — there is no Dec 30.
 
-### Dec 30 — buffer
-Reserved for the submission form going live on Discord, breakage, judge-facing fixes. One small commit covers the streak.
+### No buffer day
+Dec 30 is not available. Slack comes from pulling work forward during the builder's 40-hour availability (Dec 25 evening onward): if tonight and Dec 26 go well, start Day 3's knowledge layer on Dec 26.
 
 ---
 
@@ -403,7 +414,8 @@ Reserved for the submission form going live on Discord, breakage, judge-facing f
 | Risk | Mitigation |
 |---|---|
 | Doc AI misreads handwritten slips | The confirm-and-correct screen makes this a UX feature, not a failure. Test real slips on Day 1 — if handwriting accuracy is poor, try `mode: "advanced"`; if still poor, the demo leads with the printed Telugu bill and handwriting becomes the stretch case. **Decide this Day 1, not Day 5.** |
-| Item-name normalisation is unreliable | Price memory depends on "tomato"/"టమాటా"/"tamatar" collapsing. Start with a lookup table + user corrections; fall back to exact-match within a merchant. Narrower but honest beats wrong. |
+| Item-name normalisation is unreliable | Price memory depends on "tomato"/"టమాటా"/"tamatar" collapsing. **Largely solved by the English toggle**: every item gets a Sarvam Translate English name on save, used as the key, plus user corrections. Fall back to exact-match within a merchant. Narrower but honest beats wrong. |
+| **No buffer day** | Deadline is Dec 29 night. Nightly deploy gate is non-negotiable; pull work forward while the builder is available; cut-orders on Days 3 and 4 apply without hesitation. |
 | Price memory has nothing to say in the demo | It needs history. Seed the demo account from `samples/` so flags fire on camera. Do this Day 4, not during recording. |
 | Saaras 30s cap | Enforce in the recorder UI with a visible countdown. Both our uses are short by nature. |
 | **Voice fails in a noisy room** (market, live demo) | Manual entry is an equal third path, shipped Day 2. Every voice surface falls back to typing — the app is never blocked on a microphone working. |

@@ -2,7 +2,7 @@
 
 Expense app for Indian users. Reads handwritten Indic receipts, knows what you've
 already committed, and answers before you spend. Built for the Sarvam AI Year-End
-Hackathon, **Dec 25–30, 2026**, track *Resolution 03: Save More Money*.
+Hackathon, **Dec 25–29, 2026** (build done by Dec 29 night; Dec 30 is not available), track *Resolution 03: Save More Money*.
 
 Full plan: `docs/PLAN.md` · Progress: `docs/PROGRESS.md` · Decisions: `docs/DECISIONS.md`
 
@@ -10,15 +10,15 @@ Full plan: `docs/PLAN.md` · Progress: `docs/PROGRESS.md` · Decisions: `docs/DE
 
 ## Hard rules
 
-1. **No commits before Dec 25 or after Dec 30.** The organisers scan commit dates
+1. **No commits before Dec 25 or after Dec 29.** The organisers scan commit dates
    to verify the build happened inside the window. A commit outside it risks the
    authenticity check.
-2. **Commit 3–6 times a day, every day, Dec 25–30.** Spread across the day, never
+2. **Commit 3–6 times a day, every day, Dec 25–29.** Spread across the day, never
    one batch at midnight. The streak is scored.
 3. **AI features call Sarvam APIs only.** Claude writes the code; the app calls
    Sarvam at runtime. No Anthropic or OpenAI calls in the product.
 4. **Keep literal Sarvam model strings in source** — `sarvam-vision-v1`,
-   `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b`. The organisers' scanner greps
+   `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b`, `mayura:v1`. The organisers' scanner greps
    for these. Never move them into env vars or config.
 5. **Never leave a broken deploy overnight.** A judge may look at any time.
 6. **The API key lives in `.env.local`, gitignored, server-side only.** It must
@@ -79,6 +79,13 @@ All calls server-side, routed through `lib/sarvam/client.ts`.
     `ashok_hi_news`, `aditya_hi_conversational`
 - **Write TTS input in native script.** Romanised Indic text degrades the voice.
 - Response `audios` is an array of base64 strings.
+
+**Translate** (`mayura:v1`) — `client.text.translate()`
+- Powers the "Show in English" toggle. `source_language_code: "auto"` works on
+  mayura (not on `sarvam-translate:v1`) and handles code-mixed text. Target `en-IN`.
+- 1,000-char cap per call: batch a receipt's item names joined by newlines.
+- Store originals and English side by side; never overwrite the original script.
+  The English name doubles as the price-memory matching key.
 
 **Saaras** (`saaras:v4`) — STT
 - 30-second cap per request. Enforce it in the recorder UI with a visible countdown.

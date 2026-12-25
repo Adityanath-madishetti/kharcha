@@ -109,7 +109,7 @@ URL only exists after first deploy.
 planning leaned on it — but most real receipts are printed, and Google/AWS
 already read printed text well. Supporting only handwriting would leave the
 everyday case unproven; supporting only print would leave no reason to need
-Sarvam. One path, `content_type: "mixed"`, covers both. A faded thermal slip is
+Sarvam. One `extract()` call covers both (extract has no `content_type` option — corrected Dec 25). A faded thermal slip is
 in the test set because that's where printed OCR genuinely fails.
 
 ### D17 — Payment screenshots as a capture source
@@ -132,3 +132,19 @@ false pass while leaving the real risk untested. So the text can be generated;
 the paper must be handwritten. Generated Telugu and prices get checked by the
 builder (who reads Telugu), and totals are recomputed by hand, since models sum
 columns unreliably.
+
+### D20 — Deadline is Dec 29 night; no buffer day
+**Dec 25.** The builder confirmed Dec 30 is not available — the build must be done
+by Dec 29 night. The plan's Dec 30 buffer is gone. Recovered by the builder's
+~40 hours of availability from Dec 25 evening: work is pulled forward (Day 3's
+knowledge layer starts Dec 26 if Days 1–2 land early). Commits stop at Dec 29.
+
+### D21 — "Show in English" via Sarvam Translate, storing both versions
+**Dec 25.** The builder's request: people who read Telugu or Hindi often still
+prefer English for lists. A toggle on the confirm screen translates item and shop
+names with Sarvam Translate (`mayura:v1`, source `auto`, since slips are
+code-mixed). Originals are never overwritten — `description` and
+`description_en` sit side by side. Chosen over 105B because it is the dedicated,
+cheaper API and adds a 5th product as scanner insurance. Side benefit that settled
+it: the English name becomes `normalized_name`, which largely solves the
+"టమాటా / tamatar / tomato" matching risk price memory depended on.
