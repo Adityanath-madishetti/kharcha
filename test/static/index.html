@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sarvam Bench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="mast-left">
+    <h1>Sarvam&nbsp;Bench</h1>
+    <p class="sub">Three models, wired to live endpoints. Feed a signal in, read the measurement out.</p>
+  </div>
+  <dl class="mast-meta">
+    <div><dt>Vision</dt><dd>doc-ai extract</dd></div>
+    <div><dt>Text</dt><dd>sarvam-105b</dd></div>
+    <div><dt>Speech</dt><dd>bulbul:v4-flash</dd></div>
+  </dl>
+</header>
+
+<main>
+  <!-- ========== 1 ========== -->
+  <section class="bench" id="bench-doc">
+    <div class="bench-rail"><span class="rail-n">1</span><span class="rail-l">Document&nbsp;AI</span></div>
+    <div class="bench-in">
+      <h2>Read a receipt</h2>
+      <p class="lede">Upload a bill. Sarvam Vision returns the merchant, line items and totals as typed JSON.</p>
+      <label class="drop" id="drop" for="file">
+        <input type="file" id="file" accept="image/*,application/pdf" hidden>
+        <span class="drop-icon" aria-hidden="true">&#8681;</span>
+        <span class="drop-text" id="dropText">Drop a receipt, or choose a file</span>
+        <span class="drop-hint">JPG, PNG or PDF</span>
+      </label>
+      <div class="row">
+        <label class="field"><span>Mode</span>
+          <select id="docMode">
+            <option value="basic">basic &middot; &#8377;1/page</option>
+            <option value="advanced">advanced &middot; &#8377;2.50/page</option>
+          </select>
+        </label>
+        <button class="go" id="docGo" disabled>Extract fields</button>
+      </div>
+      <p class="cost" id="docCost">No call made yet.</p>
+    </div>
+    <div class="bench-out">
+      <div class="out-head"><span>Readout</span><span class="timer" id="docTimer"></span></div>
+      <div class="screen" id="docOut"><p class="idle">Waiting for a document.</p></div>
+    </div>
+  </section>
+
+  <!-- ========== 2 ========== -->
+  <section class="bench" id="bench-chat">
+    <div class="bench-rail"><span class="rail-n">2</span><span class="rail-l">Chat</span></div>
+    <div class="bench-in">
+      <h2>Ask the 105B</h2>
+      <p class="lede">A single turn against <code>sarvam-105b</code>. Reasoning is off by default so the budget goes to the answer.</p>
+      <textarea id="prompt" rows="5" placeholder="Ask something — Hindi, Telugu and English all work."></textarea>
+      <div class="row">
+        <label class="field"><span>Reasoning</span>
+          <select id="effort">
+            <option value="off">off</option>
+            <option value="low">low</option>
+            <option value="medium">medium</option>
+            <option value="high">high</option>
+          </select>
+        </label>
+        <button class="go" id="chatGo">Send prompt</button>
+      </div>
+      <div class="chips" id="chatChips">
+        <button data-p="भारत की अर्थव्यवस्था के बारे में दो वाक्य लिखिए।">हिन्दी</button>
+        <button data-p="తెలుగులో ఒక చిన్న కవిత రాయండి.">తెలుగు</button>
+        <button data-p="Explain what a GSTIN encodes, in 3 lines.">GSTIN</button>
+      </div>
+    </div>
+    <div class="bench-out">
+      <div class="out-head"><span>Readout</span><span class="timer" id="chatTimer"></span></div>
+      <div class="screen" id="chatOut"><p class="idle">Waiting for a prompt.</p></div>
+    </div>
+  </section>
+
+  <!-- ========== 3 ========== -->
+  <section class="bench" id="bench-tts">
+    <div class="bench-rail"><span class="rail-n">3</span><span class="rail-l">Speech</span></div>
+    <div class="bench-in">
+      <h2>Speak it aloud</h2>
+      <p class="lede">Bulbul v4-flash, in Telugu or Hindi. Write in native script — romanised input degrades the voice.</p>
+      <textarea id="ttsText" rows="4">నమస్కారం! మీ ఆర్డర్ విజయవంతంగా నమోదు చేయబడింది.</textarea>
+      <div class="row">
+        <label class="field"><span>Language</span>
+          <select id="lang">
+            <option value="te-IN">Telugu &middot; te-IN</option>
+            <option value="hi-IN">Hindi &middot; hi-IN</option>
+          </select>
+        </label>
+        <label class="field grow"><span>Voice</span>
+          <select id="speaker"></select>
+        </label>
+      </div>
+      <div class="row">
+        <label class="field grow"><span>Pace <b id="paceVal">1.0</b></span>
+          <input type="range" id="pace" min="0.5" max="2" step="0.1" value="1">
+        </label>
+        <button class="go" id="ttsGo">Synthesise</button>
+      </div>
+    </div>
+    <div class="bench-out">
+      <div class="out-head"><span>Readout</span><span class="timer" id="ttsTimer"></span></div>
+      <div class="screen" id="ttsOut"><p class="idle">Waiting for text.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>Local bench &middot; <code>test/</code> &middot; keys stay in <code>.env</code></span>
+  <span id="callCount">0 API calls this session</span>
+</footer>
+<script src="/app.js"></script>
+</body>
+</html>

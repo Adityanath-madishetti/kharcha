@@ -1,0 +1,27 @@
+# Secrets — never commit
+.env
+.env.local
+.env*.local
+test/.env
+
+# Dependencies
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# Next.js
+.next/
+out/
+build/
+next-env.d.ts
+
+# Vercel
+.vercel
+
+# Generated audio from the API bench
+test/outputs/
+
+# OS
+.DS_Store
+*.log

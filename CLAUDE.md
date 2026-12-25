@@ -1,0 +1,120 @@
+# Kharcha
+
+Expense app for Indian users. Reads handwritten Indic receipts, knows what you've
+already committed, and answers before you spend. Built for the Sarvam AI Year-End
+Hackathon, **Dec 25–30, 2026**, track *Resolution 03: Save More Money*.
+
+Full plan: `docs/PLAN.md` · Progress: `docs/PROGRESS.md` · Decisions: `docs/DECISIONS.md`
+
+---
+
+## Hard rules
+
+1. **No commits before Dec 25 or after Dec 30.** The organisers scan commit dates
+   to verify the build happened inside the window. A commit outside it risks the
+   authenticity check.
+2. **Commit 3–6 times a day, every day, Dec 25–30.** Spread across the day, never
+   one batch at midnight. The streak is scored.
+3. **AI features call Sarvam APIs only.** Claude writes the code; the app calls
+   Sarvam at runtime. No Anthropic or OpenAI calls in the product.
+4. **Keep literal Sarvam model strings in source** — `sarvam-vision-v1`,
+   `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b`. The organisers' scanner greps
+   for these. Never move them into env vars or config.
+5. **Never leave a broken deploy overnight.** A judge may look at any time.
+6. **The API key lives in `.env.local`, gitignored, server-side only.** It must
+   never reach the browser or a commit.
+
+## Scoring, and what follows from it
+
+- **90%** judge review: working deployed product, UX, usefulness, demo, docs.
+- **10%** leaderboard: shipped, products verified, commit streak, social posts, feedback.
+
+So: polish and a working deploy beat extra features. When time is short, cut
+scope, not quality.
+
+## Budget
+
+**1,000 credits (₹1,000)** on the Sarvam account — 10× the expected allocation, and
+roughly 50× the projected usage (~₹20). Test generously; `mode="advanced"` on Doc
+AI (₹2.50/page) needs no rationing. Still avoid Dubbing (₹40/min) and Voice Agents
+(₹3/min), which burn credits fast even at this level.
+
+## Stack
+
+Next.js 15 (App Router) · TypeScript · Tailwind · shadcn/ui · Supabase (Postgres,
+Storage, Auth) · Vercel. Zero cost — Supabase free tier and Vercel Hobby.
+
+## Auth
+
+Supabase owns authentication (Google sign-in + email/password fallback). Google
+redirects to the Supabase callback, never to the app. Do not write session or
+OAuth code. Ship email/password first so auth never blocks a deploy. The Vercel
+URL must be added to Supabase (Site URL, Redirect URLs) and Google (JS origins)
+after first deploy — see `docs/PLAN.md` → Day 1.
+
+## Sarvam APIs — gotchas that cost hours
+
+Base `https://api.sarvam.ai`, header `api-subscription-key` (**not** `Authorization: Bearer`).
+All calls server-side, routed through `lib/sarvam/client.ts`.
+
+**Doc AI** (`sarvam-vision-v1`) — `doc_ai.extract()`
+- `schema` is a JSON **string**, not an object.
+- `file` is **always a list** of `(name, fileobj, mime)` tuples, even for one file.
+- Use `language`, not `language_code` — the latter is silently ignored.
+- `output_format: "md"`; `"markdown"` returns 400.
+- Async: create → poll `get_status` → `get_results`. (Parse uses `get_download_url`;
+  extract does not.)
+- `job_id` is **positional** in the JS SDK: `getStatus(job.job_id)`.
+
+**Bulbul** (`bulbul:v4-flash`) — TTS
+- Omitting `model` silently selects v3, and v4 persona IDs then fail.
+- Speaker IDs are the full `name_language_style` form. v3 short names (`shubh`)
+  return 400 on v4-flash.
+- Verified live 2026-12-24 (roster of 263 personas — do not use IDs from memory):
+  - `te-IN`: `kavitha_te_conversation`, `sravani_te_companion`, `srinath_te_customer`,
+    `lavanya_te_narration`, `venkat_te_narration`
+  - `hi-IN`: `aparna_hi_customer`, `shubh_hi_customer`, `ishita_hi_ads`,
+    `ashok_hi_news`, `aditya_hi_conversational`
+- **Write TTS input in native script.** Romanised Indic text degrades the voice.
+- Response `audios` is an array of base64 strings.
+
+**Saaras** (`saaras:v4`) — STT
+- 30-second cap per request. Enforce it in the recorder UI with a visible countdown.
+
+**Sarvam 105B** (`sarvam-105b`) — chat
+- Note the `/v1` prefix: `POST /v1/chat/completions`. Every other endpoint sits at
+  the bare base URL.
+- Use `response_format: {type: "json_schema", ...}` for structured output.
+
+## Design principles
+
+- **Working slice first, then layer.** Day 1 ends with one thin path working end
+  to end on the live URL (photo → Doc AI → items on screen). Every later feature is
+  added onto a build that already works. "Works" means deployed, not localhost.
+  When time runs short, cut features — never the working core.
+
+- **Mobile-first.** A phone app that happens to be a website. Test on a real phone.
+- **Nothing involving money is saved without confirmation.** OCR and speech both
+  misread. Every parsed amount gets a confirm-and-correct screen before it saves.
+  This is the trust rule; it is never cut.
+- **Capture accepts handwritten, printed, mixed and payment screenshots** through
+  one Doc AI path. A UPI or bank-SMS screenshot yields merchant + total with no
+  line items — that is a valid result, never an error.
+- **No invented numbers.** Every figure shown comes from SQL. 105B writes prose
+  around figures it was handed, never computes them. A number in prose that the
+  SQL didn't produce is a bug.
+- **Stay quiet when there's nothing to say.** Analysis never manufactures criticism
+  on a good month.
+- **Pan-Indian, not Hindi-only.** Telugu is the demo default. Bulbul speaks 11
+  languages, 5 South Indian; Saaras hears 22.
+
+## Working agreements
+
+- Use the installed skills in `.claude/skills/` (`doc-ai`, `text-to-speech`, `chat`,
+  `supabase`, `supabase-postgres-best-practices`, `vercel-react-best-practices`,
+  `web-design-guidelines`) rather than guessing at API shapes.
+- Update `docs/PROGRESS.md` at every meaningful milestone, and `docs/DECISIONS.md`
+  whenever a choice is made that a future session would otherwise relitigate.
+- `test/` is a standalone API playground (FastAPI, separate venv). Only its Bulbul
+  TTS path has actually run; its Doc AI and 105B code is untested. Don't treat it
+  as proof those APIs work. Leave it alone; it isn't part of the app.

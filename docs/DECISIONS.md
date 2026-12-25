@@ -1,0 +1,134 @@
+# Decisions
+
+Significant choices and the reasoning behind them, so a future session doesn't
+relitigate settled questions. Newest last.
+
+---
+
+### D1 — Build a mobile-first website, not a native app
+**Dec 24.** A judge clicks a URL and is using the app in two seconds. An APK means
+security warnings and manual install, which is unacceptable friction when judges
+are 90% of the score. Camera works through `<input capture>`; a web manifest makes
+it installable to the home screen. Also: the builder hasn't shipped a native app,
+and 5 days is no time to learn a toolchain.
+
+### D2 — Budget is the spine
+**Dec 24.** The first plan was a capture tool with a ledger — it ended where the
+user's problem began, and read as generic. Everything now serves one number:
+*what's left this month*. Price intelligence makes the budget last longer;
+pre-spend intervention protects it. Both act before money leaves, which is the
+only way an app actually saves anyone money.
+
+### D3 — Knowledge layer: the app knows your life, not just your receipts
+**Dec 24.** Without it, "what's left" is a lie that corrects itself when rent hits,
+and every judgment is made blind. The user tells Kharcha things in their own words
+— typed or spoken, any language — and 105B turns each into a typed card they
+confirm: `commitment`, `goal`, `target`, or `context`. One table, four kinds, one
+input, one confirm pattern. Far less UI than four screens.
+
+### D4 — Four Sarvam products, not three
+**Dec 24.** The leaderboard caps *points* at 3 (10 each), but Sarvam doesn't limit
+how many you use, and the organisers never say which three they count. So a fourth
+is insurance: if the scanner misses one, three still count. 105B is load-bearing
+for the knowledge layer regardless — we'd build it even if it scored nothing.
+
+### D5 — Doc AI `extract()`, not `parse()` + LLM
+**Dec 24.** `extract()` returns schema-typed fields straight from the image,
+removing a whole parse-to-markdown-then-structure step. Chosen from the docs and
+the `doc-ai` skill; **not yet run against the live API** (the bench has the code
+but was never exercised).
+
+### D6 — Telugu primary, but pan-Indian throughout
+**Dec 24.** Early drafts were Hindi-heavy by accident. Bulbul speaks 11 languages,
+5 of them South Indian (Telugu, Tamil, Kannada, Malayalam, English); Saaras hears
+22. All are first-class in the UI. Telugu is the demo default because it's the
+builder's language — meaning output can actually be verified rather than assumed.
+
+### D7 — Household shared ledger: cut
+**Dec 24.** Can't be demoed solo, and it dilutes a personal-finance story into a
+collaboration story.
+
+### D8 — Manual typed entry as an equal third path
+**Dec 24.** The plan had photo and voice only. Voice is first on the Day 3 cut
+list, voice fails in a noisy room, and a judge with no receipt had no way in at
+all. Manual entry is the same confirm table with blank fields — about an hour, no
+Sarvam call. **Built Day 2, deliberately before voice exists**, so the app is
+never unusable for cash spending.
+
+### D9 — No invented benchmarks
+**Dec 24.** Considered asking 105B for "typical household spending in Hyderabad".
+**Rejected**: the model has no grounded source and would produce confident,
+invented figures. A judge who knows Indian grocery prices may spot it, and that
+would undermine trust in everything else on screen. Baselines are the user's own
+targets and their own history. Revisit only if a real published dataset turns up.
+
+### D10 — Analysis tab: SQL finds the facts, 105B writes 2–3 sentences
+**Dec 24.** Went back and forth. Settled: `lib/analysis.ts` computes every figure;
+105B is handed a typed `Findings` object and writes a short note naming the driver
+("most of the increase is tomatoes and oil"). Constraints: never state a number the
+SQL didn't produce; cap at 2–3 sentences; stay quiet on a month within target;
+no moralising. A breakdown alone restates what the user can already see — naming
+the driver is what makes it useful.
+
+### D11 — Prism dropped
+**Dec 24.** Real and very cheap (~₹0.0006/call, calibrated confidence), but the
+Analysis tab now owns that Day 4 time. Price comparison is plain arithmetic, so
+Prism added little there. Revisit only if a day frees up.
+
+### D12 — Google sign-in with email/password fallback; magic link rejected
+**Dec 24.** Magic link sends a judge out to their inbox mid-evaluation, and a spam
+filter could cost the whole review. Google is one tap. The password fallback is
+nearly free in Supabase and covers an OAuth failure on demo day, which would
+otherwise lock everyone out. **Ship the password path first**, then add Google, so
+a redirect-URI misconfiguration can never block Day 1's deploy.
+
+### D13 — Demo mode: "Try with sample data", no sign-in
+**Dec 24.** The highest-leverage thing for judging. One tap into a seeded account
+with 2–3 months of history, so a judge sees the app working in ten seconds. Most
+entries make you register first and a good share of evaluators won't. It also
+means that even if both auth paths broke, the app stays explorable. Reset the
+account on entry so the twentieth judge sees what the first did.
+
+### D14 — Memory files written Dec 24, committed Dec 25
+**Dec 24.** `CLAUDE.md` and `docs/` exist on disk now so planning isn't lost, but
+the repo stays uninitialised until Dec 25. Committing before the window risks the
+organisers' authenticity scan. These files become the first commit of Day 1.
+
+### D15 — Supabase owns authentication; the app on Vercel does not
+**Dec 24.** Next.js is full-stack, so the app's backend (receipts, budget,
+analysis, every Sarvam call) runs on Vercel. But the *auth* backend is Supabase's:
+Google redirects to `https://<ref>.supabase.co/auth/v1/callback`, Supabase
+verifies the token, creates the user and issues the session, then sends the user
+back to the Vercel app. We write no session tables, password hashing or OAuth
+exchange — undifferentiated work nobody judges. The Vercel URL is wired into
+Supabase (Site URL + Redirect URLs) and Google (JS origins) on Day 1, because the
+URL only exists after first deploy.
+
+### D16 — Printed, handwritten and mixed receipts are all first-class
+**Dec 24.** Handwritten Telugu is the differentiator and the risk, which is why
+planning leaned on it — but most real receipts are printed, and Google/AWS
+already read printed text well. Supporting only handwriting would leave the
+everyday case unproven; supporting only print would leave no reason to need
+Sarvam. One path, `content_type: "mixed"`, covers both. A faded thermal slip is
+in the test set because that's where printed OCR genuinely fails.
+
+### D17 — Payment screenshots as a capture source
+**Dec 24.** The builder's idea. Most Indian spending is UPI and leaves no paper,
+but it leaves a screenshot. Doc AI takes PNG/JPEG, so UPI confirmations,
+Swiggy/Zomato summaries and bank-SMS screenshots go through the same endpoint and
+confirm screen at no extra cost. UPI and SMS screenshots carry merchant + total
+but **no line items** — the extraction schema treats that as a valid result, and
+those entries feed the budget and ledger but not price memory.
+
+### D18 — Latin digits only; Telugu numerals dropped from testing
+**Dec 24.** The builder's correction. Nobody writes ౦–౯ on a shop slip, so testing
+them tests a case that doesn't occur. Slips use Telugu or Devanagari item names
+with Latin digits, which is what shopkeepers actually write.
+
+### D19 — AI may draft slip text, but samples are written by hand
+**Dec 24.** ChatGPT can supply realistic item names and prices, but AI-rendered
+"handwriting" is clean typeset text that Doc AI would read trivially — giving a
+false pass while leaving the real risk untested. So the text can be generated;
+the paper must be handwritten. Generated Telugu and prices get checked by the
+builder (who reads Telugu), and totals are recomputed by hand, since models sum
+columns unreliably.
