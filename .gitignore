@@ -1,8 +1,8 @@
-# Secrets — never commit
-.env
-.env.local
-.env*.local
+# Secrets — never commit (.env.example is the one exception)
+.env*
+!.env.example
 test/.env
+*.pem
 
 # Dependencies
 node_modules/
@@ -25,3 +25,9 @@ test/outputs/
 # OS
 .DS_Store
 *.log
+
+# TypeScript
+*.tsbuildinfo
+
+# Testing
+/coverage
