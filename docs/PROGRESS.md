@@ -27,29 +27,36 @@ the conversation. Newest day first.
   photos under Vercel's 4.5 MB body cap and shows merchant, total, items, and a
   note when items ≠ total. Verified on production with the sample bill.
 
-### Next
-
-- [x] **Supabase schema live** (`supabase/schema.sql`, applied via `supabase db query
+- **Supabase schema live** (`supabase/schema.sql`, applied via `supabase db query
   --remote`): profiles, budgets, receipts, line_items, knowledge. RLS on all five,
   own-rows policies, grants to `authenticated` only, none to `anon`.
-- [x] **Email/password sign-in live**; "Confirm email" off (see SKIPPED-PLANS.md).
-  Scanning requires sign-in (builder's decision: it spends credits).
-- [x] **Saving live**: "Looks right — save" stores receipt + items; saved list on
-  home. Verified locally and on production; a second account sees none of the
-  first account's rows.
-- [x] **Sarvam key rotated** everywhere (Vercel, now saved as Secret; `.env.local`;
+- **Email/password sign-in live**; "Confirm email" off (see SKIPPED-PLANS.md).
+  Scanning requires sign-in (builder's decision, D23: it spends credits).
+- **Saving live**: "Looks right — save" stores receipt + items; saved list on home.
+  A second account sees none of the first account's rows.
+- **Sign-out verified on production** (subagent, 8/8): cookie cleared, `/` redirects
+  to `/login`, Back button shows no data, parse API returns 401 signed out.
+- **Sarvam key rotated** everywhere (Vercel, now saved as Secret; `.env.local`;
   `test/.env`) after the old one appeared in a screenshot. Verified locally and live.
-- [x] **Architecture doc**: `docs/ARCHITECTURE.md` (C4 context + containers, scan
+- **Architecture doc**: `docs/ARCHITECTURE.md` (C4 context + containers, scan
   sequence, ER, dashed "planned"). Skills `c4-architecture` + `mermaid-diagrams`
   installed from `softaworks/agent-toolkit` (reviewed: markdown only, pinned in
   `skills-lock.json`).
-- [ ] Google sign-in: wire the live URL into Supabase Site URL / Redirect URLs and
-  Google origins, then add the button
-- [ ] Optional, builder to decide: per-user daily scan cap (credit abuse guard)
-- [ ] Submit repo + live link on the leaderboard form
-- [x] Builder ran a real 1971 handwritten Telugu slip (`images/bill1.png`) on the
-  live site — see Learned
+- Builder ran a real 1971 handwritten Telugu slip (`images/bill1.png`, not in git:
+  third-party watermark) on the live site — see Learned.
 
+### Next (Dec 26 — discuss each with the builder before building)
+
+- [ ] Builder: delete the old Sarvam key in the Sarvam dashboard
+- [ ] Builder: submit repo + live link on the leaderboard form
+- [ ] Google sign-in: builder adds live URL to Supabase (Site URL, Redirect URLs)
+  and Google (JS origins); then add the button
+- [ ] Confirm-and-correct screen: edit amounts, add a missed line, delete a line
+- [ ] Show in English (Sarvam Translate `mayura:v1`), both versions stored
+- [ ] Manual entry + edit/delete saved expenses
+- [ ] Budget + "what's left" home screen
+- [ ] Price memory: per-item history, overcharge flag
+- [ ] Optional, builder to decide: per-user daily scan cap
 
 ### Learned
 
