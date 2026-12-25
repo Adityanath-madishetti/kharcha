@@ -1,19 +1,141 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #fafaf9;
-  --foreground: #1c1917;
-}
+/*
+  Kharcha theme: "Festive khata" (design canvas, direction C).
+  Every colour, font and radius lives here, so a tweak is one line.
+*/
 
 @theme inline {
+  /* Brand palette */
+  --color-plum: #9e1b4f; /* primary: header band, buttons, headings */
+  --color-plum-deep: #6e0f35; /* hover / icon on marigold */
+  --color-plum-soft: #b32a62;
+  --color-marigold: #ffc21a; /* accent: offset shadows, highlights */
+  --color-marigold-soft: #ffe3a3;
+  --color-marigold-ink: #8a4b00;
+  --color-cream: #fff6e9; /* page background */
+  --color-ink: #2a1a1f; /* text, hard borders */
+  --color-ink-soft: #3d2a30;
+  --color-muted-ink: #5a464c; /* secondary text */
+  --color-faint-ink: #8c7a80;
+  --color-blush: #f7d9e3; /* text on plum, chips */
+  --color-sand: #f3e3cf; /* tracks, segmented control */
+  --color-line: #e8cdb0; /* dashed row dividers */
+  --color-edge: #d9c3a8; /* soft input borders */
+  --color-pale: #b59a88;
+  --color-notice: #ffe9c2; /* warning panel */
+  --color-notice-edge: #e8a33a;
+  --color-notice-ink: #4a1a10;
+  --color-danger: #b3261e;
+  --color-teal: #1fa39a; /* focus ring, done ticks */
+  --color-mint: #cdefea;
+  --color-mint-ink: #0e6b63;
+  --color-leaf: #2e7d32;
+  --color-saffron: #ff8f1f;
+  --color-orange: #e8890c;
+
+  /* Category colours (bars and chips) */
+  --color-cat-groceries: #9e1b4f;
+  --color-cat-dining: #e8890c;
+  --color-cat-veg: #2e9e4b;
+  --color-cat-travel: #1fa39a;
+  --color-cat-bills: #3b3f8f;
+  --color-cat-other: #a8939a;
+
+  /* shadcn semantic tokens, mapped onto the palette */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Type: Baloo 2 covers Latin + Devanagari; Baloo Tammudu 2 is its Telugu sibling */
+  --font-sans: var(--font-baloo), var(--font-baloo-te), system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-2xl: 20px;
+
+  /* The signature offset shadow under cards */
+  --shadow-khata: 0 4px 0 #ffc21a;
+  --shadow-khata-lg: 0 6px 0 #ffc21a;
 }
 
+:root {
+  --background: #fff6e9;
+  --foreground: #2a1a1f;
+  --card: #ffffff;
+  --card-foreground: #2a1a1f;
+  --popover: #ffffff;
+  --popover-foreground: #2a1a1f;
+  --primary: #9e1b4f;
+  --primary-foreground: #ffffff;
+  --secondary: #f3e3cf;
+  --secondary-foreground: #2a1a1f;
+  --muted: #f3e3cf;
+  --muted-foreground: #5a464c;
+  --accent: #ffc21a;
+  --accent-foreground: #6e0f35;
+  --destructive: #b3261e;
+  --border: #e8cdb0;
+  --input: #2a1a1f;
+  --ring: #1fa39a;
+  --radius: 14px;
+}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground;
+    line-height: 1.4;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-teal);
+    outline-offset: 2px;
+  }
+  a {
+    color: var(--color-plum);
+  }
+  a:hover {
+    color: var(--color-plum-deep);
+  }
+}
+
+/* Reading screen: a scan line sweeping the photo, and a pulsing current step */
+@keyframes k-scan {
+  0% { top: 6%; }
+  50% { top: 90%; }
+  100% { top: 6%; }
+}
+@keyframes k-pulse {
+  0%, 100% { transform: scale(0.7); opacity: 0.6; }
+  50% { transform: scale(1); opacity: 1; }
+}
+.k-scan { animation: k-scan 2.4s ease-in-out infinite; }
+.k-pulse { animation: k-pulse 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .k-scan, .k-pulse { animation: none; }
 }
