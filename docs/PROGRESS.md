@@ -45,16 +45,36 @@ the conversation. Newest day first.
 - Builder ran a real 1971 handwritten Telugu slip (`images/bill1.png`, not in git:
   third-party watermark) on the live site — see Learned.
 
+### Dec 26 — Done
+
+- Design direction C, "Festive khata", chosen and drawn for every screen in the
+  design canvas (D24). Theme tokens in `app/globals.css`; shadcn/ui (Radix) added.
+- Sign-in and email sign-in restyled. Google button shown as "switching on today";
+  "Try with sample data" shown as coming soon.
+- Budget: set one monthly amount; home shows **left to spend** = budget − this
+  month's spending, per-day allowance, and a budget bar. New accounts get a
+  two-step start screen.
+- Add flow: chooser → reading screen (time-paced steps, no invented counts) →
+  error screen with retry/type-instead → **confirm and correct** (edit shop, date,
+  total, items; add/remove rows; mismatch notice with "Add as Other" / "Change
+  total"). Typed entry reuses the same form.
+- Saved bill screen with **edit** and **delete** (confirm dialog); all-spending list
+  grouped by day with search; account menu with sign out.
+- Local E2E by subagent at 390×844: all 11 steps pass (budget maths, typed save,
+  edit, delete restoring the total, scan → confirm, search), no console errors.
+
 ### Next (Dec 26 — discuss each with the builder before building)
 
 - [ ] Builder: delete the old Sarvam key in the Sarvam dashboard
 - [ ] Builder: submit repo + live link on the leaderboard form
 - [ ] Google sign-in: builder adds live URL to Supabase (Site URL, Redirect URLs)
   and Google (JS origins); then add the button
-- [ ] Confirm-and-correct screen: edit amounts, add a missed line, delete a line
+- [x] Confirm-and-correct screen: edit amounts, add a missed line, delete a line
 - [ ] Show in English (Sarvam Translate `mayura:v1`), both versions stored
-- [ ] Manual entry + edit/delete saved expenses
-- [ ] Budget + "what's left" home screen
+- [x] Manual entry + edit/delete saved expenses
+- [x] Budget + "what's left" home screen (commitments and goals join on Day 3)
+- [ ] Categories per item via Doc AI (D26); bill-level category for total-only entries
+- [ ] Language picker: English + one extra language (D25)
 - [ ] Price memory: per-item history, overcharge flag
 - [ ] Optional, builder to decide: per-user daily scan cap
 
