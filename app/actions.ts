@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase/server";
 import { cleanDraft, type DraftReceipt } from "@/lib/receipts";
 import { monthBounds } from "@/lib/dates";
+import { parseRupees } from "@/lib/budget";
 
 export type SaveResult = { ok: true; id: string } | { ok: false; error: string };
 export type SimpleResult = { ok: true } | { ok: false; error: string };
@@ -121,8 +122,8 @@ export type BudgetState = { error?: string };
 export async function setBudget(_: BudgetState, form: FormData): Promise<BudgetState> {
   const supabase = await signedIn();
   if (!supabase) return { error: EXPIRED };
-  const amount = Number(String(form.get("amount") ?? "").replace(/[,₹\s]/g, ""));
-  if (!Number.isFinite(amount) || amount <= 0 || amount > 1e9) {
+  const amount = parseRupees(String(form.get("amount") ?? ""));
+  if (amount == null || amount <= 0 || amount > 1e9) {
     return { error: "Enter an amount in rupees, like 30000." };
   }
   const { error } = await supabase

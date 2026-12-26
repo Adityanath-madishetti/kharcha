@@ -1,6 +1,7 @@
 import "server-only";
 import { supabaseServer } from "@/lib/supabase/server";
 import { effectiveDate, monthBounds, todayIST } from "@/lib/dates";
+import { leftToSpend } from "@/lib/budget";
 
 // Reads for the home screen. Every number shown comes from these queries.
 
@@ -38,8 +39,7 @@ export async function loadHome() {
 
   const budget = budgetRes.data ? Number(budgetRes.data.amount) : null;
   const spent = round2((monthRes.data ?? []).reduce((s, r) => s + Number(r.total), 0));
-  const left = budget == null ? null : round2(budget - spent);
-  const perDay = left == null || left <= 0 ? null : Math.floor(left / m.daysLeft);
+  const { left, perDay } = leftToSpend({ budget, spent, daysLeft: m.daysLeft });
 
   return {
     today,

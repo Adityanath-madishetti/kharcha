@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "vitest run",
     "try:docai": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-docai.ts"
   },
   "dependencies": {
@@ -33,6 +34,7 @@
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
     "tsx": "4.23.16",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "3.2.7"
   }
 }
