@@ -225,3 +225,29 @@ so "టమాటా", "टमाटर", "Tomatoes" and "Tomato" are one item. S
 eggplant) don't match yet; the user can correct the English name. A missed
 match means a missed flag, never a wrong one.
 
+
+### D31 — Knows you: 105B proposes, the user confirms, arithmetic decides
+**Dec 26.** Built while the builder was away (standing permission to proceed).
+- **Plain JSON with reasoning, not `json_schema`.** Under a strict
+  `response_format: json_schema`, `sarvam-105b` skipped reasoning and filled the
+  card array with invented facts ("Rent ₹15,000", "Vacation fund ₹50,000" for a
+  note about eating out), then padded with whitespace to `max_tokens`. With
+  `reasoning_effort: "low"`, no `response_format`, and the shape described in the
+  prompt, it got 16/16 test notes right (Telugu, Hindi, code-mixed, several
+  facts in one note, "by March" as next March, a bare "pay 3000" asked back),
+  in 1–5 s. The reply is parsed defensively and every field re-checked.
+- **One table, four kinds** (payment, goal, spending cap, keep in mind), one
+  input, one confirm card. Labels are short English (D25); `raw_text` keeps what
+  the user wrote.
+- **Payments**: monthly (on a day, or any day) or once (on a date). They count
+  against left to spend until marked paid this month. In the month a monthly
+  payment is added, a day already gone by is taken as paid before Kharcha knew,
+  so it starts next month. "Mark paid" offers "add it to my khata" (creates a
+  bill, left to spend holds; never twice in a month) or "already in my khata".
+  "Not paid yet" also removes a bill Kharcha added for it this month, so the
+  money isn't counted twice; bills the user added are never touched.
+- **Goals**: amount spread evenly from the month added to the goal month,
+  rounded up; counted each month in that range (D27). No date: listed, nothing
+  set aside, the card asks for one.
+- **Spending caps** are shown against this month's category spend on the Knows
+  tab; Analysis will use them later.

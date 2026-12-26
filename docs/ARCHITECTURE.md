@@ -19,16 +19,18 @@ flowchart LR
     google["Google<br/>identity provider"]
     docai["Sarvam Doc AI<br/>sarvam-vision-v1"]
     mayura["Sarvam Translate<br/>mayura:v1"]
+    llm["Sarvam 105B<br/>sarvam-105b"]
 
     user -- "HTTPS: sign in, scan or type a bill, confirm, browse" --> kharcha
     kharcha -- "Auth and SQL as the signed-in user, RLS enforced" --> supabase
     supabase -- "Google sign-in via OAuth redirects" --> google
     kharcha -- "Read a bill photo, server-side" --> docai
     kharcha -- "Shop and item names to English, server-side" --> mayura
+    kharcha -- "Notes about rent, goals, caps to proposed cards, server-side" --> llm
 ```
 
-The browser never talks to Sarvam and never sees the Sarvam key: both Sarvam
-calls go through `lib/sarvam/client.ts`, which imports `server-only` so the
+The browser never talks to Sarvam and never sees the Sarvam key: every Sarvam
+call goes through `lib/sarvam/client.ts`, which imports `server-only` so the
 build fails if it is ever bundled for the browser. Google is reached only
 through Supabase Auth; the app never handles a Google token. The app talks to
 Supabase with the public publishable key, which grants nothing beyond what
@@ -42,16 +44,17 @@ flowchart TB
 
     subgraph vercel["Vercel: Next.js 16 app, functions in bom1 Mumbai"]
         proxy["proxy.ts<br/>refreshes the Supabase session on every request,<br/>sends signed-out users to /login"]
-        pages["Server pages<br/>/ home: budget, left to spend, category bars, recent<br/>/add, /spending, /bills/id, /bills/id/edit<br/>/login, /login/email"]
-        client["Client components<br/>add-flow.tsx: choose, reading, error, confirm<br/>receipt-form.tsx: confirm and correct, Show in English<br/>spending-list.tsx: search and category filter"]
+        pages["Server pages<br/>/ home: budget, left to spend, still to come, category bars, recent<br/>/knows: what Kharcha knows<br/>/add, /spending, /bills/id, /bills/id/edit<br/>/login, /login/email"]
+        client["Client components<br/>add-flow.tsx: choose, reading, error, confirm<br/>receipt-form.tsx: confirm and correct, Show in English<br/>spending-list.tsx: search and category filter<br/>knows-input.tsx, card-editor.tsx, knowledge-item.tsx"]
         authActions["Server actions<br/>app/login/actions.ts<br/>signIn, signUp, signInWithGoogle, signOut"]
         callback["Route handler<br/>GET /auth/callback<br/>exchangeCodeForSession"]
-        dataActions["Server actions<br/>app/actions.ts<br/>saveReceipt, updateReceipt, deleteReceipt, setBudget"]
+        dataActions["Server actions<br/>app/actions.ts<br/>saveReceipt, updateReceipt, deleteReceipt, setBudget<br/>saveKnowledge, updateKnowledge, deleteKnowledge, markPaid, unmarkPaid"]
         parse["Route handler<br/>POST /api/receipts/parse"]
         translate["Route handler<br/>POST /api/translate"]
         prices["Route handler<br/>POST /api/prices<br/>price memory check"]
-        reads["lib/khata.ts, lib/prices.ts reads<br/>+ budget.ts, categories.ts, pricing.ts, receipts.ts, dates.ts"]
-        sarvamLib["lib/sarvam<br/>client.ts, docai.ts, translate.ts<br/>server-only"]
+        knowledgeApi["Route handler<br/>POST /api/knowledge<br/>note in, proposed cards out"]
+        reads["lib/khata.ts, lib/prices.ts, lib/knows.ts reads<br/>+ budget.ts, knowledge.ts, categories.ts, pricing.ts, receipts.ts, dates.ts"]
+        sarvamLib["lib/sarvam<br/>client.ts, docai.ts, translate.ts, chat.ts<br/>server-only"]
     end
 
     subgraph supa["Supabase"]
@@ -62,6 +65,7 @@ flowchart TB
     google["Google OAuth"]
     docai["Sarvam Doc AI<br/>sarvam-vision-v1"]
     mayura["Sarvam Translate<br/>mayura:v1"]
+    llm["Sarvam 105B<br/>sarvam-105b"]
 
     user --> proxy --> pages
     pages --> client
@@ -73,6 +77,8 @@ flowchart TB
     client -- "items to price-check" --> prices
     prices -- "past line items as user" --> db
     prices --> sarvamLib
+    client -- "note to read" --> knowledgeApi
+    knowledgeApi --> sarvamLib
     client -- "confirmed draft, delete, budget" --> dataActions
     dataActions -- "insert, update, delete as user" --> db
     proxy -- "getClaims" --> sbAuth
@@ -83,6 +89,7 @@ flowchart TB
     translate --> sarvamLib
     sarvamLib --> docai
     sarvamLib --> mayura
+    sarvamLib --> llm
 ```
 
 Functions run in Vercel's Mumbai region (`bom1`, set in `vercel.json`), next to
@@ -97,12 +104,13 @@ so the parse and translate routes each check sign-in (`currentUserId`) before
 they spend Sarvam credits.
 
 Every figure on screen comes from SQL rows summed in pure, unit-tested
-functions: `leftToSpend` (budget minus this month's spend, plus a per-day
-figure), `spendByCategory` (each item's amount to its category, the rest of the
+functions: `leftToSpend` (budget minus this month's spend, minus payments still
+to come and goal set-asides from `summarize` in `lib/knowledge.ts`, plus a
+per-day figure), `spendByCategory` (each item's amount to its category, the rest of the
 bill to the bill's main category) and `cleanDraft`. A bill counts in the month
 of its `receipt_date`, or its save date when it has none. Vitest covers
-`lib/budget`, `categories`, `dates`, `receipts` and `translate-text` in
-`tests/`.
+`lib/budget`, `categories`, `dates`, `knowledge`, `pricing`, `receipts` and
+`translate-text` in `tests/`.
 
 ## 3. Scan, confirm and save
 
@@ -276,10 +284,13 @@ erDiagram
         uuid id PK
         uuid user_id FK
         text kind "commitment, goal, context, target"
-        text raw_text
+        text raw_text "what the user wrote, any language"
+        text label "short English name"
         numeric amount
-        int due_day
-        date target_date
+        int due_day "monthly payment"
+        date target_date "goal date or one-off payment"
+        text category "one of 12 keys"
+        date paid_month "month last marked paid"
         boolean active
     }
 ```
@@ -296,14 +307,53 @@ The Dec 26 migration added `receipts.category` and a check constraint on both
 Doc AI assigns a category per item and per bill; the user can change any of
 them on the confirm screen.
 
-Today the app writes `budgets` (one row per month, upserted), `receipts` and
-`line_items`. `profiles`, `knowledge` and `receipts.image_path` exist but are
-not used yet.
+Today the app writes `budgets` (one row per month, upserted), `receipts`,
+`line_items` and `knowledge`. `profiles` and `receipts.image_path` exist but are
+not used yet. The knowledge migration added `paid_month` and checks on amount,
+category and text length.
 
-## 5. Planned, not built yet
+## 5. Knows you (the knowledge layer)
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant K as /knows (knows-input.tsx)
+    participant A as POST /api/knowledge
+    participant L as Sarvam 105B
+    participant S as saveKnowledge
+    participant D as Postgres (knowledge)
+    U->>K: "Rent is ₹8,000 on the 5th" (any language)
+    K->>A: { text } (max 500 chars)
+    A->>L: system prompt + note, reasoning "low", plain JSON reply
+    L-->>A: {"cards":[...]}
+    A->>A: jsonObject + cleanCard + rollForward
+    A-->>K: proposed cards (nothing saved)
+    U->>K: check, correct, remove cards
+    K->>S: confirmed cards + what the user wrote
+    S->>S: cleanCard + cardProblem again
+    S->>D: insert as the user (RLS)
+```
+
+Four kinds share one table: a **payment** (monthly on a day, or once on a date),
+a **goal** (amount by a date), a **spending cap** (category and monthly amount)
+and a **keep-in-mind** note. `summarize()` in `lib/knowledge.ts` turns the rows
+into this month's figures:
+
+- A payment counts against left to spend until it is marked paid this month. A
+  monthly payment whose day had already passed in the month it was added starts
+  next month. A one-off counts only in its own month.
+- A goal sets aside its amount spread evenly over the months from when it was
+  added to the goal month, rounded up (D27: no saved balance).
+- "Mark paid" can also add the payment to the khata as a bill dated today, so
+  the money moves from "still to pay" to "spent" and left to spend holds still.
+
+Sarvam 105B only proposes: amounts come from the user's own words, every card is
+shown and editable, and nothing is saved without Save (D31).
+
+## 6. Planned, not built yet
 
 Everything dashed below is in `docs/PLAN.md` but **not in the code yet**. The
-Analysis, Ask and Knows you tabs exist in the bottom nav as placeholder pages,
+Analysis and Ask tabs exist in the bottom nav as placeholder pages,
 and "Say it" shows as "Coming soon" on the home and Add screens.
 
 ```mermaid
@@ -311,41 +361,36 @@ flowchart LR
     app["Kharcha app<br/>(built)"]
 
     subgraph planned["Planned"]
-        knowledge["Knows you<br/>commitments, goals, context"]
+        knowSpeak["Knows you by voice<br/>spoken notes"]
         ask["Ask<br/>can I afford this?"]
         analysis["Analysis<br/>monthly breakdown + short note"]
         voice["Say it<br/>spoken entry on Add"]
-        left2["What's left, full version<br/>minus commitments and goal set-aside"]
         demo["Demo mode<br/>seeded account, no sign-up"]
         lang["Language picker<br/>one extra language beside English"]
     end
 
     stt["Saaras STT<br/>saaras:v4"]
     tts["Bulbul TTS<br/>bulbul:v4-flash"]
-    llm["Sarvam 105B<br/>sarvam-105b"]
+    llm2["Sarvam 105B<br/>sarvam-105b (built for Knows you)"]
 
-    app -.-> knowledge
+    app -.-> knowSpeak
     app -.-> ask
     app -.-> analysis
     app -.-> voice
     app -.-> demo
     app -.-> lang
-    knowledge -.-> left2
-    knowledge -.-> stt
-    knowledge -.-> llm
+    knowSpeak -.-> stt
     voice -.-> stt
     ask -.-> stt
-    ask -.-> llm
+    ask -.-> llm2
     ask -.-> tts
-    analysis -.-> llm
+    analysis -.-> llm2
 
     classDef todo stroke-dasharray: 5 5,fill:#f6f6f6,color:#555
-    class knowledge,ask,analysis,voice,left2,demo,lang,stt,tts,llm todo
+    class knowSpeak,ask,analysis,voice,demo,lang,stt,tts,llm2 todo
 ```
 
 The rule for these when they land: every figure comes from SQL, and Sarvam 105B
 only writes prose around numbers it was handed. Voice input (Saaras) is capped
-at 30 seconds per request. "What's left" today is budget minus spent
-(`leftToSpend` in `lib/budget.ts`); once Knows you lands it will also subtract
-upcoming commitments and goal set-aside. Also not built: keeping receipt images
-in Supabase Storage.
+at 30 seconds per request. Also not built: keeping receipt images in Supabase
+Storage.

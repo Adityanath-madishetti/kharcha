@@ -98,6 +98,16 @@ the conversation. Newest day first.
   rejected. Fixed from it: "usual" at your usual shop now uses only that
   shop's prices; English plurals fold ("Tomatoes" = "Tomato"). Tests: 94.
 
+- **Knows you (D31), typed:** write a note in any language ("Rent is ₹8,000 on
+  the 5th", "మార్చి లోపు గోవా ట్రిప్ కోసం 20 వేలు దాచాలి") → Sarvam 105B
+  (`sarvam-105b`, `/api/knowledge`) proposes cards (payment, goal, spending cap,
+  keep in mind) → user corrects → save. Home's left to spend now subtracts
+  payments still to pay and goal set-asides, with a "Still to come" list; the
+  Knows tab lists everything with edit, forget and mark paid (optionally adding
+  the bill to the khata). Schema: `knowledge.paid_month` + checks (applied).
+  Parser tested live on 16 notes; 105B's `json_schema` mode rejected (invents
+  data). Tests: 150+.
+
 ### Next (Dec 26 — discuss each with the builder before building)
 
 - [ ] Builder: delete the old Sarvam key in the Sarvam dashboard
@@ -111,6 +121,8 @@ the conversation. Newest day first.
 - [x] Categories per item via Doc AI (D26); bill-level category for total-only entries
 - [ ] Language picker: English + one extra language (D25)
 - [x] Price memory: per-item history, overcharge flag
+- [x] Knows you, typed: commitments, goals, caps, context; left to spend subtracts them (Day 3, pulled forward)
+- [ ] Knows you by voice (Saaras), Ask (105B + Bulbul)
 - [ ] Optional, builder to decide: per-user daily scan cap
 
 ### Learned

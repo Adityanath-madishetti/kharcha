@@ -94,7 +94,10 @@ All calls server-side, routed through `lib/sarvam/client.ts`.
 **Sarvam 105B** (`sarvam-105b`) — chat
 - Note the `/v1` prefix: `POST /v1/chat/completions`. Every other endpoint sits at
   the bare base URL.
-- Use `response_format: {type: "json_schema", ...}` for structured output.
+- **Don't use `response_format: json_schema`.** Tested Dec 26: under a strict schema
+  the model skips reasoning and invents data to fill the shape. Describe the JSON
+  in the prompt, keep `reasoning_effort: "low"`, parse the first `{...}` of the
+  reply and validate every field (`lib/sarvam/chat.ts`, D31).
 
 ## Design principles
 
