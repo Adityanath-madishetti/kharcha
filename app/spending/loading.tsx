@@ -13,11 +13,6 @@ export default function SpendingLoading() {
       />
       <main role="status" aria-label="Loading your spending" className="flex flex-col gap-4 px-5 pt-1.5 pb-5">
         <Bone className="h-[46px] w-full rounded-[10px]" />
-        <div className="flex gap-2">
-          <Bone className="h-9 w-14 rounded-full" />
-          <Bone className="h-9 w-24 rounded-full" />
-          <Bone className="h-9 w-20 rounded-full" />
-        </div>
         <BoneRows count={6} />
       </main>
     </Screen>
