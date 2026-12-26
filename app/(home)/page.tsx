@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AlertTriangle, ChevronRight, Mic, PenLine, ScanLine } from "lucide-react";
+import { AlertTriangle, ChevronRight, Mic, PenLine, ScanLine, Sparkles } from "lucide-react";
 import { AccountMenu } from "@/components/kharcha/account-menu";
 import { Band } from "@/components/kharcha/band";
 import { BottomNav } from "@/components/kharcha/bottom-nav";
@@ -10,6 +10,9 @@ import { Screen, Soon, inr } from "@/components/kharcha/ui";
 import { effectiveDate, monthName, relativeDay } from "@/lib/dates";
 import { loadHome } from "@/lib/khata";
 import { loadOvercharge } from "@/lib/prices";
+import { loadKnowledge } from "@/lib/knows";
+import { leftToSpend } from "@/lib/budget";
+import type { KnowledgeSummary } from "@/lib/knowledge";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export default async function Home() {
@@ -24,7 +27,9 @@ export default async function Home() {
   const initials =
     (name ? name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("") : email.slice(0, 2)).toUpperCase() || "ME";
 
-  const [h, overcharge] = await Promise.all([loadHome(), loadOvercharge()]);
+  const [h, overcharge, k] = await Promise.all([loadHome(), loadOvercharge(), loadKnowledge()]);
+  // What's left after payments still to come and goal set-asides (lib/budget).
+  const { left, perDay } = leftToSpend({ budget: h.budget, spent: h.spent, daysLeft: h.month.daysLeft, committed: k.committed, setAside: k.setAside });
   const month = monthName(h.month.start);
   const daysText = `${h.month.daysLeft} day${h.month.daysLeft === 1 ? "" : "s"} left`;
   const menu = <AccountMenu email={email} name={name} provider={provider} initials={initials} />;
@@ -76,24 +81,29 @@ export default async function Home() {
     );
   }
 
-  const over = (h.left ?? 0) < 0;
+  const over = (left ?? 0) < 0;
+  // Bar segments, in order, never more than the budget in total.
   const spentFlex = Math.min(h.spent, h.budget);
-  const leftFlex = Math.max(h.left ?? 0, 0);
+  const payFlex = Math.max(0, Math.min(k.committed, h.budget - spentFlex));
+  const asideFlex = Math.max(0, Math.min(k.setAside, h.budget - spentFlex - payFlex));
+  const leftFlex = Math.max(left ?? 0, 0);
 
   return (
     <Screen>
       <Band title="Kharcha" subtitle={`${month} khata · ${daysText}`} right={menu} as="section">
         <div className="flex flex-col gap-4 px-5 pt-4">
           <div className="flex flex-col">
-            <span className="text-base font-medium text-blush">{over ? "Over budget by" : "Left to spend"}</span>
+            <span className="text-base font-medium text-blush">{over ? (h.spent > h.budget ? "Over budget by" : "Short by") : "Left to spend"}</span>
             <span className="text-[clamp(56px,20vw,84px)] leading-[0.95] font-extrabold text-white tabular-nums">
-              {inr(Math.abs(h.left ?? 0))}
+              {inr(Math.abs(left ?? 0))}
             </span>
             <span className="mt-1.5 text-base font-medium">
-              {h.perDay != null ? (
-                <><b className="text-marigold">{inr(h.perDay)} a day</b> until the {h.month.daysInMonth}{ordinal(h.month.daysInMonth)}</>
-              ) : over ? (
+              {perDay != null ? (
+                <><b className="text-marigold">{inr(perDay)} a day</b> until the {h.month.daysInMonth}{ordinal(h.month.daysInMonth)}</>
+              ) : over && h.spent > h.budget ? (
                 <>You&apos;ve spent {inr(h.spent)} of {inr(h.budget)}</>
+              ) : over ? (
+                <>after what&apos;s still to pay and set aside</>
               ) : (
                 <>Nothing left for the rest of {month}</>
               )}
@@ -102,14 +112,18 @@ export default async function Home() {
           <div className="flex flex-col gap-2.5">
             <div
               role="img"
-              aria-label={`${month} budget of ${inr(h.budget)}: ${inr(h.spent)} spent, ${inr(leftFlex)} left`}
+              aria-label={`${month} budget of ${inr(h.budget)}: ${inr(h.spent)} spent${k.committed ? `, ${inr(k.committed)} still to pay` : ""}${k.setAside ? `, ${inr(k.setAside)} set aside` : ""}, ${inr(leftFlex)} left`}
               className="flex h-[22px] overflow-hidden rounded-full border-2 border-cream"
             >
               {spentFlex > 0 && <span className="bg-marigold" style={{ flex: spentFlex }} />}
+              {payFlex > 0 && <span className="border-l-2 border-cream bg-blush" style={{ flex: payFlex }} />}
+              {asideFlex > 0 && <span className="border-l-2 border-cream bg-mint" style={{ flex: asideFlex }} />}
               {leftFlex > 0 && <span className="border-l-2 border-cream bg-plum" style={{ flex: leftFlex }} />}
             </div>
             <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm font-medium">
               <span className="flex items-center gap-2"><span className="size-3 rounded-full bg-marigold" />Spent {inr(h.spent)}</span>
+              {k.committed > 0 && <span className="flex items-center gap-2"><span className="size-3 rounded-full bg-blush" />To pay {inr(k.committed)}</span>}
+              {k.setAside > 0 && <span className="flex items-center gap-2"><span className="size-3 rounded-full bg-mint" />Set aside {inr(k.setAside)}</span>}
               <span className="flex items-center gap-2"><span className="size-3 rounded-full border-2 border-cream" />Budget {inr(h.budget)}</span>
             </div>
           </div>
@@ -149,6 +163,8 @@ export default async function Home() {
             </Link>
           </div>
         </section>
+
+        <ComingUp k={k} />
 
         {overcharge && <PriceAlert o={overcharge} />}
 
@@ -230,5 +246,53 @@ function PriceAlert({ o }: { o: NonNullable<Awaited<ReturnType<typeof loadOverch
         {where}.
       </p>
     </div>
+  );
+}
+
+const dayMonth = (iso: string) =>
+  new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(`${iso}T00:00:00Z`));
+
+// What the knowledge layer takes out of this month, or a nudge to tell it.
+function ComingUp({ k }: { k: KnowledgeSummary & { rows: unknown[] } }) {
+  const due = k.commitments.filter((c) => c.counts);
+  const goals = k.goals.filter((g) => g.counts && g.perMonth);
+  if (!k.rows.length) {
+    return (
+      <Link href="/knows" className="flex items-center gap-3 rounded-[16px] border-2 border-dashed border-plum/50 bg-white px-3.5 py-3 text-ink no-underline hover:border-plum hover:text-ink">
+        <span className="flex size-10 flex-none items-center justify-center rounded-xl bg-marigold-soft text-marigold-ink"><Sparkles className="size-5" /></span>
+        <span className="flex-1 text-[15px] leading-snug font-medium">
+          <b>Rent or an EMI coming up?</b> Tell Kharcha, and left to spend takes it out first.
+        </span>
+        <ChevronRight className="size-5 flex-none text-plum" />
+      </Link>
+    );
+  }
+  if (!due.length && !goals.length) return null;
+  return (
+    <section aria-label="Coming up this month" className="flex flex-col">
+      <div className="mb-0.5 flex items-baseline justify-between">
+        <h2 className="text-[19px] font-extrabold text-plum">Still to come</h2>
+        <Link href="/knows" className="text-sm font-bold">Manage</Link>
+      </div>
+      {due.slice(0, 4).map((c) => (
+        <div key={c.id} className="flex items-baseline justify-between gap-3 border-b-2 border-dashed border-line py-2 text-base last:border-b-0">
+          <span className="min-w-0">
+            <span className="font-semibold">{c.label}</span>{" "}
+            <span className={`text-[13px] font-semibold ${c.overdue ? "text-danger" : "text-muted-ink"}`}>
+              {c.overdue && c.dueDate ? `· was due ${dayMonth(c.dueDate)}` : c.dueDate ? `· ${dayMonth(c.dueDate)}` : "· this month"}
+            </span>
+          </span>
+          <b className="tabular-nums">{inr(c.amount)}</b>
+        </div>
+      ))}
+      {goals.map((g) => (
+        <div key={g.id} className="flex items-baseline justify-between gap-3 border-b-2 border-dashed border-line py-2 text-base last:border-b-0">
+          <span className="min-w-0">
+            <span className="font-semibold">{g.label}</span> <span className="text-[13px] font-semibold text-teal">· set aside</span>
+          </span>
+          <b className="tabular-nums">{inr(g.perMonth)}</b>
+        </div>
+      ))}
+    </section>
   );
 }
