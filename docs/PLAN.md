@@ -309,7 +309,7 @@ Target 3–6 commits daily, spread across the day. Never one batch at midnight.
 - **Wire the production URL into auth** — the one step that can't happen before the URL exists:
   1. Supabase → Authentication → URL Configuration → **Site URL** = the Vercel URL.
   2. Supabase → **Redirect URLs** allowlist — add the production URL and `http://localhost:3000/**`. Supabase silently falls back to the Site URL for anything not listed, which looks like a baffling bug.
-  3. Google → Clients → **Authorised JavaScript origins** — add the Vercel domain beside `localhost:3000`.
+  3. Google → Clients → **Authorised JavaScript origins** — optional for us. Supabase's guide lists it, but our redirect flow never runs Google's JavaScript on our page; verified on Dec 26 that sign-in works on production without it.
 
   Skip this and Google sign-in works locally but breaks in production. The Supabase callback itself is already registered with Google and doesn't change.
 - → Products: **1**. Deployed: **yes**.

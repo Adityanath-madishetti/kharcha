@@ -63,12 +63,19 @@ the conversation. Newest day first.
 - Local E2E by subagent at 390×844: all 11 steps pass (budget maths, typed save,
   edit, delete restoring the total, scan → confirm, search), no console errors.
 
+- **Google sign-in live.** Server action → Supabase → Google → Supabase →
+  `/auth/callback`. Cancel and failure return to /login with a plain message; the
+  callback never redirects to a URL from the query string. Google's JavaScript
+  origins turned out unnecessary for this flow (verified on production).
+- **Unit tests** (`npm test`, Vitest): 28 checks on the what's-left maths, budget
+  input parsing, India-time dates and server-side draft cleaning.
+
 ### Next (Dec 26 — discuss each with the builder before building)
 
 - [ ] Builder: delete the old Sarvam key in the Sarvam dashboard
 - [ ] Builder: submit repo + live link on the leaderboard form
-- [ ] Google sign-in: builder adds live URL to Supabase (Site URL, Redirect URLs)
-  and Google (JS origins); then add the button
+- [x] Google sign-in: live URL in Supabase (Site URL, Redirect URLs); button live.
+  Builder signed in with Google on a phone and landed back in the app
 - [x] Confirm-and-correct screen: edit amounts, add a missed line, delete a line
 - [ ] Show in English (Sarvam Translate `mayura:v1`), both versions stored
 - [x] Manual entry + edit/delete saved expenses
