@@ -49,8 +49,9 @@ Storage, Auth) · Vercel. Zero cost — Supabase free tier and Vercel Hobby.
 Supabase owns authentication (Google sign-in + email/password fallback). Google
 redirects to the Supabase callback, never to the app. Do not write session or
 OAuth code. Ship email/password first so auth never blocks a deploy. The Vercel
-URL must be added to Supabase (Site URL, Redirect URLs); Google JS origins are optional for this redirect flow (verified Dec 26)
-after first deploy — see `docs/PLAN.md` → Day 1.
+URL must be added to Supabase (Site URL, Redirect URLs) after first deploy — see
+`docs/PLAN.md` → Day 1. Google JS origins are optional for this redirect flow
+(verified Dec 26).
 
 ## Sarvam APIs — gotchas that cost hours
 
