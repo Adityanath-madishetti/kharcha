@@ -149,3 +149,13 @@ All calls server-side, routed through `lib/sarvam/client.ts`.
   tasks directly.
 
 - Avoid unnecessary delegation and overlapping file edits.
+
+## Feature Testing
+
+- Test features across diverse, realistic, and unexpected scenarios.
+- Go beyond the happy path. Explore edge cases, invalid inputs,
+  unusual user interactions, and alternative execution paths.
+- Actively look for security gaps, data leaks, inconsistent states,
+  and incorrect assumptions.
+- Fix discovered issues and add regression tests where appropriate.
+- Report what was tested, what failed, and what was fixed.
