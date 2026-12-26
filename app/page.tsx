@@ -149,6 +149,32 @@ export default async function Home() {
           </div>
         </section>
 
+        {h.byCategory.length > 0 && (
+          <section aria-label="Spent by category" className="flex flex-col">
+            <div className="mb-0.5 flex items-baseline justify-between">
+              <h2 className="text-[19px] font-extrabold text-plum">Where {inr(h.spent)} went</h2>
+              <Link href="/spending" className="text-sm font-bold">See all</Link>
+            </div>
+            {h.byCategory.slice(0, 6).map((c) => {
+              const pct = h.spent > 0 ? Math.round((c.amount / h.spent) * 100) : 0;
+              const width = (c.amount / h.byCategory[0].amount) * 100;
+              return (
+                <div key={c.key} className="flex flex-col gap-1.5 py-[7px]">
+                  <div className="flex items-baseline justify-between text-base">
+                    <span className="font-semibold">{c.label}</span>
+                    <span className="tabular-nums">
+                      <b>{inr(Math.round(c.amount))}</b> <span className="text-[13px] font-medium text-muted-ink">· {pct}%</span>
+                    </span>
+                  </div>
+                  <div className="h-3.5 rounded-full bg-sand">
+                    <div className="h-full rounded-full" style={{ width: `${width}%`, background: c.color }} />
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        )}
+
         {recent || (
           <p className="rounded-2xl border-2 border-dashed border-line p-4 text-[15px] text-muted-ink">
             Nothing added in {month} yet. Scan a bill or type an amount to start.

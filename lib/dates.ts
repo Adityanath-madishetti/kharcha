@@ -27,11 +27,13 @@ const fmt = (iso: string, opts: Intl.DateTimeFormatOptions) =>
 
 export const monthName = (iso: string) => fmt(iso, { month: "long" });
 export const longDate = (iso: string) => fmt(iso, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-export const shortDay = (iso: string) => fmt(iso, { weekday: "short", day: "numeric", month: "short" });
+export const shortDay = (iso: string, today = todayIST()) =>
+  fmt(iso, iso.slice(0, 4) === today.slice(0, 4) ? { weekday: "short", day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
 
 export function relativeDay(iso: string, today = todayIST()) {
   const diff = Math.round((Date.parse(today) - Date.parse(iso)) / 86_400_000);
   if (diff === 0) return "today";
   if (diff === 1) return "yesterday";
-  return fmt(iso, { day: "numeric", month: "short" });
+  const sameYear = iso.slice(0, 4) === today.slice(0, 4);
+  return fmt(iso, sameYear ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" });
 }

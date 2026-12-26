@@ -22,10 +22,14 @@ export default async function EditBillPage({ params }: PageProps<"/bills/[id]/ed
         initial={{
           source_type: r.source_type ?? undefined,
           merchant: r.merchant ?? undefined,
+          merchant_en: r.merchant_en ?? undefined,
+          category: r.category ?? undefined,
           date: r.receipt_date ?? undefined,
           total: Number(r.total),
           items: (r.line_items ?? []).map((i) => ({
             name: i.description,
+            name_en: i.description_en ?? undefined,
+            category: i.category ?? undefined,
             quantity: i.quantity ?? undefined,
             amount: i.amount == null ? undefined : Number(i.amount),
             unit_price: i.unit_price == null ? undefined : Number(i.unit_price),

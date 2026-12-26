@@ -1,7 +1,12 @@
 // Shared between the client (capture screen) and the server (save action).
 
+import { isCategory, mainCategory } from "@/lib/categories";
+import { normalizeName } from "@/lib/translate-text";
+
 export type DraftItem = {
   name: string;
+  name_en?: string;
+  category?: string;
   quantity?: string;
   unit_price?: number;
   amount?: number;
@@ -10,6 +15,8 @@ export type DraftItem = {
 export type DraftReceipt = {
   source_type?: string;
   merchant?: string;
+  merchant_en?: string;
+  category?: string;
   date?: string;
   total?: number;
   items?: DraftItem[];
@@ -18,6 +25,8 @@ export type DraftReceipt = {
 const num = (v: unknown) =>
   typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : null;
 
+const text = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 200) || null : null);
+
 // Re-validate everything on the server: the client is never trusted with money.
 export function cleanDraft(d: DraftReceipt) {
   const total = num(d.total);
@@ -25,17 +34,26 @@ export function cleanDraft(d: DraftReceipt) {
   const items = (Array.isArray(d.items) ? d.items : [])
     .filter((i) => typeof i?.name === "string" && i.name.trim())
     .slice(0, 200)
-    .map((i, position) => ({
-      position,
-      description: i.name.trim().slice(0, 200),
-      quantity: typeof i.quantity === "string" ? i.quantity.slice(0, 50) : null,
-      unit_price: num(i.unit_price),
-      amount: num(i.amount),
-    }));
+    .map((i, position) => {
+      const description_en = text(i.name_en);
+      return {
+        position,
+        description: i.name.trim().slice(0, 200),
+        description_en,
+        normalized_name: normalizeName(description_en),
+        quantity: typeof i.quantity === "string" ? i.quantity.slice(0, 50) : null,
+        unit_price: num(i.unit_price),
+        amount: num(i.amount),
+        category: isCategory(i.category) ? i.category : null,
+      };
+    });
   return {
     total,
     date,
-    merchant: typeof d.merchant === "string" ? d.merchant.trim().slice(0, 200) || null : null,
+    merchant: text(d.merchant),
+    merchant_en: text(d.merchant_en),
+    // The bill's main category: most spend among its items, else the user's pick.
+    category: mainCategory(items, d.category),
     source_type: typeof d.source_type === "string" ? d.source_type.slice(0, 40) : null,
     items,
   };

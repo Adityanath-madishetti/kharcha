@@ -7,6 +7,7 @@ import { BackLink, Screen, inr } from "@/components/kharcha/ui";
 import { effectiveDate, longDate } from "@/lib/dates";
 import { loadReceipt } from "@/lib/khata";
 import { SOURCE_LABEL } from "@/lib/receipts";
+import { categoryLabel } from "@/lib/categories";
 
 export default async function BillPage({ params }: PageProps<"/bills/[id]">) {
   const { id } = await params;
@@ -39,7 +40,8 @@ export default async function BillPage({ params }: PageProps<"/bills/[id]">) {
           <span className="text-[22px] leading-tight font-extrabold">{r.merchant || "Unnamed"}</span>
           {r.merchant_en && r.merchant_en !== r.merchant && <span className="text-[15px] text-muted-ink">{r.merchant_en}</span>}
           <span className="text-[15px] text-muted-ink">{longDate(effectiveDate(r.receipt_date, r.created_at))}</span>
-          <div className="mt-1.5 flex items-end justify-end">
+          <div className="mt-1.5 flex items-end justify-between gap-3">
+            <span className="rounded-full bg-blush px-3 py-0.5 text-sm font-bold text-plum">{categoryLabel(r.category)}</span>
             <span className="text-[40px] leading-none font-extrabold text-plum tabular-nums">{inr(r.total)}</span>
           </div>
         </div>
@@ -58,9 +60,11 @@ export default async function BillPage({ params }: PageProps<"/bills/[id]">) {
               <div key={i.id} className="flex min-h-[52px] items-center justify-between gap-3 border-b-[1.5px] border-dashed border-line">
                 <span className="flex min-w-0 flex-col">
                   <span className="text-base font-semibold">{i.description_en || i.description}</span>
-                  {(i.description_en || i.quantity) && (
+                  {((i.description_en && i.description_en !== i.description) || i.quantity || (i.category && i.category !== r.category)) && (
                     <span className="text-[13px] text-muted-ink">
-                      {[i.description_en ? i.description : null, i.quantity].filter(Boolean).join(" · ")}
+                      {[i.description_en && i.description_en !== i.description ? i.description : null, i.quantity, i.category && i.category !== r.category ? categoryLabel(i.category) : null]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                   )}
                 </span>

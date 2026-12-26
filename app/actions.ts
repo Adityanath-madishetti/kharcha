@@ -39,6 +39,8 @@ export async function saveReceipt(draft: DraftReceipt, source: Source = "photo")
       source: SOURCES.includes(source) ? source : "photo",
       source_type: clean.source_type,
       merchant: clean.merchant,
+      merchant_en: clean.merchant_en,
+      category: clean.category,
       receipt_date: clean.date,
       total: clean.total,
       raw: draft,
@@ -75,7 +77,13 @@ export async function updateReceipt(id: string, draft: DraftReceipt): Promise<Sa
 
   const { data: updated, error } = await supabase
     .from("receipts")
-    .update({ merchant: clean.merchant, receipt_date: clean.date, total: clean.total })
+    .update({
+      merchant: clean.merchant,
+      merchant_en: clean.merchant_en,
+      category: clean.category,
+      receipt_date: clean.date,
+      total: clean.total,
+    })
     .eq("id", id)
     .select("id")
     .maybeSingle();

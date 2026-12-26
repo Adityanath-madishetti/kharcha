@@ -5,12 +5,22 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, Check, Plus, X } from "lucide-react";
 import { saveReceipt, updateReceipt } from "@/app/actions";
 import { type DraftItem, type DraftReceipt, SOURCE_LABEL } from "@/lib/receipts";
+import { CATEGORIES, isCategory } from "@/lib/categories";
+import { needsTranslation } from "@/lib/translate-text";
 import { inr, btn } from "./ui";
 
 // Confirm and correct: the one screen every amount passes through before it
 // is saved. Used for a scanned bill, a typed entry, and editing a saved bill.
 
-type Row = { key: number; name: string; quantity: string; amount: string; unit_price?: number };
+type Row = {
+  key: number;
+  name: string; // as written on the bill
+  name_en: string; // English, from Sarvam Translate or typed by the user
+  category: string;
+  quantity: string;
+  amount: string;
+  unit_price?: number;
+};
 
 // Row keys only need to be unique on the page; a module counter is enough.
 let keySeq = 0;
@@ -43,12 +53,19 @@ export function ReceiptForm({
   const row = (i?: DraftItem): Row => ({
     key: keySeq++,
     name: i?.name ?? "",
+    name_en: i?.name_en ?? "",
+    category: isCategory(i?.category) ? i.category : "",
     quantity: i?.quantity ?? "",
     amount: toStr(i?.amount),
     unit_price: i?.unit_price,
   });
 
   const [merchant, setMerchant] = useState(initial.merchant ?? "");
+  const [merchantEn, setMerchantEn] = useState(initial.merchant_en ?? "");
+  const [category, setCategory] = useState(isCategory(initial.category) ? initial.category : "");
+  const [showEn, setShowEn] = useState(false);
+  const [translating, setTranslating] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   const [date, setDate] = useState(initial.date ?? "");
   const [total, setTotal] = useState(toStr(initial.total));
   const [rows, setRows] = useState<Row[]>(() => (initial.items ?? []).map((i) => row(i)));
@@ -66,27 +83,76 @@ export function ReceiptForm({
   const setRow = (key: number, patch: Partial<Row>) =>
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
 
+  // Fetch English for every name that is in another script and has none yet.
+  // Returns the filled values so save() can use them without waiting a render.
+  async function fillEnglish(): Promise<{ merchantEn: string; rows: Row[] } | null> {
+    const want = [
+      ...(needsTranslation(merchant) && !merchantEn.trim() ? [{ k: "m" as const, t: merchant }] : []),
+      ...rows.filter((r) => needsTranslation(r.name) && !r.name_en.trim()).map((r) => ({ k: r.key, t: r.name })),
+    ];
+    if (!want.length) return { merchantEn, rows };
+    setTranslating(true);
+    try {
+      const res = await fetch("/api/translate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ texts: want.map((w) => w.t) }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !Array.isArray(body.english)) throw new Error(body.error ?? "Couldn't translate right now.");
+      const map = new Map(want.map((w, i) => [w.k, String(body.english[i] ?? "")]));
+      const nextMerchant = map.get("m") ?? merchantEn;
+      const nextRows = rows.map((r) => (map.has(r.key) ? { ...r, name_en: map.get(r.key)! } : r));
+      setMerchantEn(nextMerchant);
+      setRows(nextRows);
+      return { merchantEn: nextMerchant, rows: nextRows };
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : "Couldn't translate right now.");
+      return null;
+    } finally {
+      setTranslating(false);
+    }
+  }
+
+  async function toggleEnglish() {
+    setNote(null);
+    if (showEn) return setShowEn(false);
+    setShowEn(true);
+    await fillEnglish();
+  }
+
+  // Shown in English mode: the English name, or the name itself when it is
+  // already in English (no translation needed).
+  const enOf = (name: string, en: string) => en || (needsTranslation(name) ? "" : name);
+
   function save() {
     setError(null);
     if (totalNum == null || totalNum <= 0) {
-      setError("Add the total amount before saving.");
+      setError(total.trim() ? "Enter the total as a number, like 780." : "Add the total amount before saving.");
       return;
     }
-    const draft: DraftReceipt = {
-      source_type: initial.source_type,
-      merchant: merchant.trim() || undefined,
-      date: date || undefined,
-      total: totalNum,
-      items: rows
-        .filter((r) => r.name.trim())
-        .map((r) => ({
-          name: r.name.trim(),
-          quantity: r.quantity.trim() || undefined,
-          amount: toNum(r.amount) ?? undefined,
-          unit_price: r.unit_price,
-        })),
-    };
     startSaving(async () => {
+      // Make sure every saved name has its English beside it. If translation
+      // fails, save anyway: the English can be filled in later.
+      const filled = (await fillEnglish()) ?? { merchantEn, rows };
+      const draft: DraftReceipt = {
+        source_type: initial.source_type,
+        merchant: merchant.trim() || undefined,
+        merchant_en: enOf(merchant.trim(), filled.merchantEn.trim()) || undefined,
+        category: category || undefined,
+        date: date || undefined,
+        total: totalNum,
+        items: filled.rows
+          .filter((r) => r.name.trim() || r.name_en.trim())
+          .map((r) => ({
+            name: r.name.trim() || r.name_en.trim(),
+            name_en: enOf(r.name.trim(), r.name_en.trim()) || undefined,
+            category: r.category || undefined,
+            quantity: r.quantity.trim() || undefined,
+            amount: toNum(r.amount) ?? undefined,
+            unit_price: r.unit_price,
+          })),
+      };
       const res = mode.kind === "new" ? await saveReceipt(draft, mode.source) : await updateReceipt(mode.id, draft);
       if (!res.ok) {
         setError(res.error);
@@ -129,12 +195,16 @@ export function ReceiptForm({
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2 flex flex-col gap-1">
             <label htmlFor="f-shop" className="text-[13px] font-bold text-muted-ink">
-              Shop or what it was for
+              {showEn ? "Shop or what it was for (English)" : "Shop or what it was for"}
             </label>
             <input
               id="f-shop"
-              value={merchant}
-              onChange={(e) => setMerchant(e.target.value)}
+              value={showEn ? enOf(merchant, merchantEn) : merchant}
+              onChange={(e) => {
+                if (showEn) return setMerchantEn(e.target.value);
+                setMerchant(e.target.value);
+                setMerchantEn(""); // the old English no longer matches
+              }}
               placeholder="Venkateswara Kirana, Auto, Rent…"
               className={bigField}
             />
@@ -157,11 +227,55 @@ export function ReceiptForm({
           </div>
         </div>
 
+        {rows.length === 0 && (
+          <div className="flex flex-col gap-1">
+            <label htmlFor="f-cat" className="text-[13px] font-bold text-muted-ink">Category</label>
+            <select
+              id="f-cat"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className={`${bigField} appearance-none bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%235a464c%22 stroke-width=%222%22><path d=%22M6 9l6 6 6-6%22/></svg>')] bg-[length:20px] bg-[right_12px_center] bg-no-repeat pr-10`}
+            >
+              <option value="">Pick one</option>
+              {CATEGORIES.map((c) => (
+                <option key={c.key} value={c.key}>{c.label}</option>
+              ))}
+            </select>
+          </div>
+        )}
+
         <section aria-label="Items" className="flex flex-col">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[19px] font-extrabold text-plum">Items</h2>
-            {rows.length === 0 && <span className="text-sm text-muted-ink">Optional</span>}
+            {rows.length === 0 ? (
+              <span className="text-sm text-muted-ink">Optional</span>
+            ) : (
+              <div className="flex items-center gap-2">
+                <span id="eng-label" className="text-sm font-semibold">
+                  {translating ? "Translating…" : "Show in English"}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={showEn}
+                  aria-labelledby="eng-label"
+                  onClick={toggleEnglish}
+                  disabled={translating}
+                  className={`flex h-[30px] w-[52px] items-center rounded-full border-2 border-ink p-[3px] transition-colors ${
+                    showEn ? "justify-end bg-plum" : "justify-start bg-sand"
+                  }`}
+                >
+                  <span className={`size-5 rounded-full ${showEn ? "bg-white" : "bg-ink"}`} />
+                </button>
+              </div>
+            )}
           </div>
+          {note && <p role="status" className="mt-1 text-sm font-medium text-danger">{note}</p>}
+          {showEn && !note && (
+            <p className="mt-1 text-[13px] text-muted-ink">
+              Editing the English names. The names as written on the bill stay as they are.
+            </p>
+          )}
           {rows.length > 0 && (
             <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_58px_76px_44px] gap-1.5 text-xs font-bold text-muted-ink">
               <span>Item</span>
@@ -174,12 +288,17 @@ export function ReceiptForm({
             {rows.map((r, idx) => (
               <div
                 key={r.key}
-                className="grid grid-cols-[minmax(0,1fr)_58px_76px_44px] items-center gap-1.5 border-b-[1.5px] border-dashed border-line py-1.5 last:border-b-0"
+                className="grid grid-cols-[minmax(0,1fr)_58px_76px_44px] items-center gap-x-1.5 gap-y-1 border-b-[1.5px] border-dashed border-line py-1.5 last:border-b-0"
               >
                 <input
-                  aria-label={`Item ${idx + 1} name`}
-                  value={r.name}
-                  onChange={(e) => setRow(r.key, { name: e.target.value })}
+                  aria-label={`Item ${idx + 1} name${showEn ? " in English" : ""}`}
+                  value={showEn ? enOf(r.name, r.name_en) : r.name}
+                  placeholder={showEn && needsTranslation(r.name) ? r.name : undefined}
+                  onChange={(e) =>
+                    showEn
+                      ? setRow(r.key, { name_en: e.target.value })
+                      : setRow(r.key, { name: e.target.value, name_en: "" })
+                  }
                   className={`${cell} text-[15px] font-semibold`}
                 />
                 <input
@@ -203,6 +322,16 @@ export function ReceiptForm({
                 >
                   <X className="size-5" strokeWidth={2.4} />
                 </button>
+                <div className="col-span-3 flex items-center gap-2">
+                  {showEn && needsTranslation(r.name) && (
+                    <span className="min-w-0 flex-1 truncate text-[13px] text-muted-ink">{r.name}</span>
+                  )}
+                  <CategorySelect
+                    label={`Item ${idx + 1} category`}
+                    value={r.category}
+                    onChange={(v) => setRow(r.key, { category: v })}
+                  />
+                </div>
               </div>
             ))}
           </div>
@@ -271,5 +400,23 @@ export function ReceiptForm({
         <p className="text-center text-[13px] text-muted-ink">{footerNote}</p>
       </div>
     </>
+  );
+}
+
+function CategorySelect({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <select
+      aria-label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={`h-8 max-w-[60%] shrink-0 rounded-full border-[1.5px] px-2.5 text-[13px] font-bold outline-none ${
+        value ? "border-blush bg-blush text-plum" : "border-dashed border-edge bg-white text-muted-ink"
+      } ml-auto`}
+    >
+      <option value="">Category?</option>
+      {CATEGORIES.map((c) => (
+        <option key={c.key} value={c.key}>{c.label}</option>
+      ))}
+    </select>
   );
 }
