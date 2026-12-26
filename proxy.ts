@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
+import { timedFetch } from "@/lib/supabase/timed-fetch";
 
 // Next 16 renamed middleware.ts to proxy.ts. This refreshes the Supabase
 // session on every request so server components always see a valid token.
@@ -8,6 +9,7 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    global: { fetch: timedFetch },
     cookies: {
       getAll() {
         return request.cookies.getAll();

@@ -16,14 +16,25 @@ export function BottomNav({ current }: { current: (typeof TABS)[number]["href"] 
     >
       {TABS.map(({ href, label, Icon }) => {
         const on = href === current;
+        // The current tab is not a link: tapping it would only refetch the
+        // page you are already on, with nothing visible happening.
+        if (on) {
+          return (
+            <span
+              key={href}
+              aria-current="page"
+              className="flex flex-col items-center justify-center gap-0.5 text-[13px] font-extrabold text-plum"
+            >
+              <Icon className="size-[22px]" strokeWidth={2} aria-hidden="true" />
+              {label}
+            </span>
+          );
+        }
         return (
           <Link
             key={href}
             href={href}
-            aria-current={on ? "page" : undefined}
-            className={`flex flex-col items-center justify-center gap-0.5 text-[13px] no-underline ${
-              on ? "font-extrabold text-plum hover:text-plum" : "font-medium text-muted-ink hover:text-plum"
-            }`}
+            className="flex flex-col items-center justify-center gap-0.5 text-[13px] font-medium text-muted-ink no-underline hover:text-plum"
           >
             <Icon className="size-[22px]" strokeWidth={2} aria-hidden="true" />
             {label}

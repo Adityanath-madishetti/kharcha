@@ -40,7 +40,7 @@ row-level security allows.
 flowchart TB
     user(["Phone browser"])
 
-    subgraph vercel["Vercel: Next.js 16 app"]
+    subgraph vercel["Vercel: Next.js 16 app, functions in bom1 Mumbai"]
         proxy["proxy.ts<br/>refreshes the Supabase session on every request,<br/>sends signed-out users to /login"]
         pages["Server pages<br/>/ home: budget, left to spend, category bars, recent<br/>/add, /spending, /bills/id, /bills/id/edit<br/>/login, /login/email"]
         client["Client components<br/>add-flow.tsx: choose, reading, error, confirm<br/>receipt-form.tsx: confirm and correct, Show in English<br/>spending-list.tsx: search and category filter"]
@@ -80,6 +80,11 @@ flowchart TB
     sarvamLib --> docai
     sarvamLib --> mayura
 ```
+
+Functions run in Vercel's Mumbai region (`bom1`, set in `vercel.json`), next to
+the Supabase project in `ap-south-1`, so each page's database round trip stays
+in India (D29). Home, all spending and a bill each have a `loading.tsx`
+skeleton, and `app/error.tsx` catches a page that fails to load.
 
 Every Supabase call goes through a per-request server client built from the
 user's cookies (`lib/supabase/server.ts`), so Postgres RLS, not app code,

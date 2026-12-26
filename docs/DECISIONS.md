@@ -201,3 +201,14 @@ is re-translated on the next switch or on Save, so a stale translation is never
 stored. On Save, any missing English is filled automatically (a translate
 failure doesn't block saving). Names already in plain English skip the call.
 The English name, lower-cased, becomes `normalized_name` for price memory.
+
+### D29 — Vercel functions run in Mumbai (bom1), next to Supabase
+**Dec 26.** Builder reported that tapping Khata from another tab was slow or
+needed a second tap. Measured: the functions ran in Vercel's default iad1 (US
+East) while Supabase is in ap-south-1 (Mumbai), so every dynamic page crossed
+the ocean twice, about 1.3 s a tap with no feedback. Fixed with
+`vercel.json` `"regions": ["bom1"]` (Hobby allows one region, any one), plus
+`loading.tsx` skeletons for home, all spending and a bill, so a tap answers at
+once. The current tab is no longer a link. Supabase calls time out after 10 s,
+and `app/error.tsx` offers a retry. Don't move the region back without moving
+Supabase too.
