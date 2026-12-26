@@ -116,3 +116,13 @@ grant select, insert, update, delete
   on public.profiles, public.budgets, public.receipts,
      public.line_items, public.knowledge
   to authenticated;
+
+-- ── Dec 26: categories (D26) ─────────────────────────────────────────────────
+-- One fixed list, shared by line items (assigned by Doc AI, editable) and
+-- receipts (the main category; chosen by hand for total-only entries).
+alter table public.receipts add column if not exists category text;
+comment on column public.receipts.category is 'Main category: chosen by the user for total-only entries, else the category with the most spend among the items';
+alter table public.receipts drop constraint if exists receipts_category_check;
+alter table public.receipts add constraint receipts_category_check check (category is null or category in ('groceries','vegetables','dining','transport','fuel','bills','rent','shopping','health','education','entertainment','other'));
+alter table public.line_items drop constraint if exists line_items_category_check;
+alter table public.line_items add constraint line_items_category_check check (category is null or category in ('groceries','vegetables','dining','transport','fuel','bills','rent','shopping','health','education','entertainment','other'));

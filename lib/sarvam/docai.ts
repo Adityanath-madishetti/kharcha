@@ -1,5 +1,6 @@
 import "server-only";
 import { sarvam } from "./client";
+import { CATEGORIES, type CategoryKey } from "@/lib/categories";
 
 // Sarvam Document AI (model "sarvam-vision-v1"), Extract pipeline.
 // Extract returns typed fields straight from the image, so receipts need no
@@ -26,6 +27,7 @@ export type SourceType = (typeof SOURCE_TYPES)[number];
 
 export type ExtractedItem = {
   name: string;
+  category?: CategoryKey;
   quantity?: string;
   unit_price?: number;
   amount?: number;
@@ -33,6 +35,7 @@ export type ExtractedItem = {
 
 export type ExtractedReceipt = {
   source_type?: SourceType;
+  category?: CategoryKey;
   merchant?: string;
   date?: string;
   total?: number;
@@ -61,6 +64,14 @@ const RECEIPT_SCHEMA = {
       type: "string",
       description: "Shop, vendor or payee name, as written.",
     },
+    category: {
+      type: "string",
+      enum: CATEGORIES.map((c) => c.key),
+      description:
+        "What the payment was mostly for, from the shop type or items. Matters most when there are no line items (a UPI screenshot or bank message). " +
+        CATEGORIES.map((c) => `${c.key}: ${c.hint}`).join(". ") +
+        ".",
+    },
     date: {
       type: "string",
       description: "Date of the purchase as YYYY-MM-DD, if visible.",
@@ -85,6 +96,11 @@ const RECEIPT_SCHEMA = {
           quantity: {
             type: "string",
             description: "Quantity as written, e.g. '2kg', '1/2 kg', '250g', '1 dozen'.",
+          },
+          category: {
+            type: "string",
+            enum: CATEGORIES.map((c) => c.key),
+            description: "Which category this item belongs to. " + CATEGORIES.map((c) => `${c.key}: ${c.hint}`).join(". ") + ".",
           },
           unit_price: { type: "number", description: "Price per unit in rupees, if shown." },
           amount: { type: "number", description: "Line amount in rupees." },
