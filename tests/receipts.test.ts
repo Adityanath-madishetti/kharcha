@@ -6,7 +6,9 @@ describe("cleanDraft", () => {
   it("keeps a normal draft", () => {
     const c = cleanDraft({ merchant: " Ravi Stores ", date: "2026-12-26", total: 120.456, items: [{ name: "Tomato", amount: 40 }] });
     expect(c).toMatchObject({ merchant: "Ravi Stores", date: "2026-12-26", total: 120.46 });
-    expect(c.items).toEqual([{ position: 0, description: "Tomato", quantity: null, unit_price: null, amount: 40 }]);
+    expect(c.items).toEqual([
+      { position: 0, description: "Tomato", description_en: null, normalized_name: null, quantity: null, unit_price: null, amount: 40, category: null },
+    ]);
   });
   it("drops negative, NaN, Infinity and string amounts", () => {
     for (const total of [-5, NaN, Infinity, "100" as unknown as number]) {
@@ -28,5 +30,20 @@ describe("cleanDraft", () => {
   it("survives junk input", () => {
     expect(() => cleanDraft({ items: "nope" as never, merchant: 42 as never })).not.toThrow();
     expect(cleanDraft({ items: "nope" as never }).items).toEqual([]);
+  });
+  it("keeps English beside the original and derives the matching key", () => {
+    const c = cleanDraft({ total: 320, merchant: "వెంకటేశ్వర కిరాణా", merchant_en: "Venkateswara Kirana", items: [{ name: "బియ్యం", name_en: " Rice ", amount: 320, category: "groceries" }] });
+    expect(c.merchant).toBe("వెంకటేశ్వర కిరాణా");
+    expect(c.merchant_en).toBe("Venkateswara Kirana");
+    expect(c.items[0]).toMatchObject({ description: "బియ్యం", description_en: "Rice", normalized_name: "rice", category: "groceries" });
+    expect(c.category).toBe("groceries");
+  });
+  it("drops categories outside the fixed list", () => {
+    const c = cleanDraft({ total: 10, category: "'; drop table", items: [{ name: "x", amount: 10, category: "nonsense" }] });
+    expect(c.items[0].category).toBeNull();
+    expect(c.category).toBe("other");
+  });
+  it("uses the user's category for a total-only entry", () => {
+    expect(cleanDraft({ total: 40, category: "transport" }).category).toBe("transport");
   });
 });

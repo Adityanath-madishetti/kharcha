@@ -36,4 +36,7 @@ describe("relativeDay", () => {
     expect(relativeDay("2026-12-25", "2026-12-26")).toBe("yesterday");
     expect(relativeDay("2026-12-20", "2026-12-26")).toBe("20 Dec");
   });
+  it("adds the year for an old bill, so 1971 doesn't look like this year", () => {
+    expect(relativeDay("1971-05-19", "2026-12-26")).toBe("19 May 1971");
+  });
 });

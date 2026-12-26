@@ -181,10 +181,23 @@ default to null (English only) instead of `te-IN`.
 ### D26 — Categories per item, assigned by Sarvam
 **Dec 26.** Builder accepted the default. Doc AI's schema gets a fixed category
 per line item, so a supermarket bill with groceries and soap counts each
-correctly; a saved bill shows its main category. Total-only entries (UPI, typed)
-need a bill-level category — to be settled when the categories land.
+correctly; a saved bill shows its main category. **Built Dec 26:** a nullable
+`receipts.category` column (builder approved the live change) holds the bill's
+main category — the item category with the most spend, else the user's pick for
+total-only entries, else "other". Check constraints on both tables pin the 12
+keys. Spend by category splits each bill by its items and gives any remainder
+(tax, an unread line) to the main category, so the bars always sum to "Spent".
 
 ### D27 — Goals show the monthly set-aside, not a saved balance
 **Dec 26.** Builder accepted the default. Showing "₹14,000 saved" would need a way
 to log money put aside, which isn't planned. Goals show "setting aside ₹2,000 a
 month" instead. "Things it has noticed" stays, built later from price memory.
+
+### D28 — English names are editable, and stored beside the originals
+**Dec 26.** Builder's point: a translation can be wrong, so it must be fixable.
+With "Show in English" on, the name boxes edit only the English; the original
+script is never touched. Editing an original clears that row's English, and it
+is re-translated on the next switch or on Save, so a stale translation is never
+stored. On Save, any missing English is filled automatically (a translate
+failure doesn't block saving). Names already in plain English skip the call.
+The English name, lower-cased, becomes `normalized_name` for price memory.

@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "try:docai": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-docai.ts"
+    "try:docai": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-docai.ts",
+    "try:translate": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-translate.ts"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
