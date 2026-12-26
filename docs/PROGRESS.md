@@ -80,6 +80,15 @@ the conversation. Newest day first.
   confirm and edit screens; English names editable without touching the
   originals; missing English filled on Save. One call per name (batching made the
   model mistranslate). Tests: 45 passing.
+- **Typed-entry fixes from the builder's phone test:** the items-vs-total notice
+  waits until Save on typed entries and edits (Add as Other / Change total /
+  Save anyway); scanned bills still show it at once. New items start with the
+  category already picked.
+- **Tab switches fixed (D29):** Khata took ~1.3 s per tap with no feedback.
+  Vercel functions moved to `bom1` (Mumbai, next to Supabase); loading
+  skeletons for home, all spending and a bill; current tab is a plain label;
+  Supabase calls time out after 10 s; `app/error.tsx` retry. Measured on
+  production: feedback in ~30 ms, figures in ~330 ms.
 
 ### Next (Dec 26 — discuss each with the builder before building)
 
@@ -98,6 +107,11 @@ the conversation. Newest day first.
 
 ### Learned
 
+- **Check the Vercel function region on day one.** It defaults to iad1 (US
+  East); with Supabase in Mumbai every page paid two ocean crossings. Hobby can
+  pick any one region in `vercel.json`.
+- **A dynamic page needs a `loading.tsx`,** or a tap shows nothing until the
+  server answers and people tap again (which restarts the fetch).
 - **Translate one name per call.** A newline-joined batch of 12 Telugu grocery
   names came back as "Transliteration (English)" with errors (ఆవాలు → "Coriander
   seeds", సబ్బులు → "Oils"); per-name calls gave "Mustard", "Soaps". All four
