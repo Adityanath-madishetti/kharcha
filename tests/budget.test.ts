@@ -14,6 +14,12 @@ describe("leftToSpend", () => {
   it("rounds away float noise", () => {
     expect(leftToSpend({ budget: 0.3, spent: 0.1, daysLeft: 1 }).left).toBe(0.2);
   });
+  it("subtracts payments still to come and goal set-aside (the plan's worked example)", () => {
+    expect(leftToSpend({ budget: 30000, spent: 12000, committed: 8000, setAside: 2000, daysLeft: 8 })).toEqual({ left: 8000, perDay: 1000 });
+  });
+  it("can go below zero because of commitments alone", () => {
+    expect(leftToSpend({ budget: 10000, spent: 4000, committed: 8000, daysLeft: 5 })).toEqual({ left: -2000, perDay: null });
+  });
   it("returns nulls with no budget set", () => {
     expect(leftToSpend({ budget: null, spent: 100, daysLeft: 5 })).toEqual({ left: null, perDay: null });
   });

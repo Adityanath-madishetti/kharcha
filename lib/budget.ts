@@ -1,11 +1,23 @@
 // The one place "what's left" is worked out. Pure, so it is unit-tested.
-// Day 3 adds upcoming commitments and goal set-aside to the subtraction.
+// left = budget − spent − payments still to come this month − goal set-aside.
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-export function leftToSpend({ budget, spent, daysLeft }: { budget: number | null; spent: number; daysLeft: number }) {
+export function leftToSpend({
+  budget,
+  spent,
+  daysLeft,
+  committed = 0,
+  setAside = 0,
+}: {
+  budget: number | null;
+  spent: number;
+  daysLeft: number;
+  committed?: number;
+  setAside?: number;
+}) {
   if (budget == null) return { left: null, perDay: null };
-  const left = round2(budget - spent);
+  const left = round2(budget - spent - committed - setAside);
   const perDay = left > 0 && daysLeft > 0 ? Math.floor(left / daysLeft) : null;
   return { left, perDay };
 }

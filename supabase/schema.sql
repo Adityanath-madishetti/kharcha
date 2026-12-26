@@ -126,3 +126,16 @@ alter table public.receipts drop constraint if exists receipts_category_check;
 alter table public.receipts add constraint receipts_category_check check (category is null or category in ('groceries','vegetables','dining','transport','fuel','bills','rent','shopping','health','education','entertainment','other'));
 alter table public.line_items drop constraint if exists line_items_category_check;
 alter table public.line_items add constraint line_items_category_check check (category is null or category in ('groceries','vegetables','dining','transport','fuel','bills','rent','shopping','health','education','entertainment','other'));
+
+-- ── Dec 26: the knowledge layer ("Knows you") ────────────────────────────────
+-- paid_month: the month a payment was last marked paid (first of the month), so
+-- it stops counting against "left to spend" until next month.
+alter table public.knowledge add column if not exists paid_month date;
+alter table public.knowledge drop constraint if exists knowledge_paid_month_check;
+alter table public.knowledge add constraint knowledge_paid_month_check check (paid_month is null or paid_month = date_trunc('month', paid_month)::date);
+alter table public.knowledge drop constraint if exists knowledge_amount_check;
+alter table public.knowledge add constraint knowledge_amount_check check (amount is null or (amount > 0 and amount <= 1000000000));
+alter table public.knowledge drop constraint if exists knowledge_category_check;
+alter table public.knowledge add constraint knowledge_category_check check (category is null or category in ('groceries','vegetables','dining','transport','fuel','bills','rent','shopping','health','education','entertainment','other'));
+alter table public.knowledge drop constraint if exists knowledge_text_length_check;
+alter table public.knowledge add constraint knowledge_text_length_check check (char_length(raw_text) <= 1000 and char_length(coalesce(label, '')) <= 120);
