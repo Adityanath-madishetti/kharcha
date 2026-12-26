@@ -70,6 +70,17 @@ the conversation. Newest day first.
 - **Unit tests** (`npm test`, Vitest): 28 checks on the what's-left maths, budget
   input parsing, India-time dates and server-side draft cleaning.
 
+- **Categories (D26).** `receipts.category` column + check constraints applied to
+  production (builder approved). Doc AI assigns one of 12 categories per item;
+  re-tested: sample bill still ₹1,848 / 6 items, 1971 slip still ₹44.55 / 13 items.
+  Confirm screen has a category per item (or one for total-only entries); home
+  shows "Where ₹X went"; All spending filters by category, showing each bill's
+  share in that category.
+- **Show in English (D21, D28)** via Sarvam Translate `mayura:v1`: toggle on the
+  confirm and edit screens; English names editable without touching the
+  originals; missing English filled on Save. One call per name (batching made the
+  model mistranslate). Tests: 45 passing.
+
 ### Next (Dec 26 — discuss each with the builder before building)
 
 - [ ] Builder: delete the old Sarvam key in the Sarvam dashboard
@@ -77,15 +88,23 @@ the conversation. Newest day first.
 - [x] Google sign-in: live URL in Supabase (Site URL, Redirect URLs); button live.
   Builder signed in with Google on a phone and landed back in the app
 - [x] Confirm-and-correct screen: edit amounts, add a missed line, delete a line
-- [ ] Show in English (Sarvam Translate `mayura:v1`), both versions stored
+- [x] Show in English (Sarvam Translate `mayura:v1`), both versions stored, editable
 - [x] Manual entry + edit/delete saved expenses
 - [x] Budget + "what's left" home screen (commitments and goals join on Day 3)
-- [ ] Categories per item via Doc AI (D26); bill-level category for total-only entries
+- [x] Categories per item via Doc AI (D26); bill-level category for total-only entries
 - [ ] Language picker: English + one extra language (D25)
 - [ ] Price memory: per-item history, overcharge flag
 - [ ] Optional, builder to decide: per-user daily scan cap
 
 ### Learned
+
+- **Translate one name per call.** A newline-joined batch of 12 Telugu grocery
+  names came back as "Transliteration (English)" with errors (ఆవాలు → "Coriander
+  seeds", సబ్బులు → "Oils"); per-name calls gave "Mustard", "Soaps". All four
+  `mode` values behaved the same in a batch.
+- **OCR errors limit translation.** On the faded 1971 slip Doc AI misspells some
+  words (మెంటులు for మెంతులు, సూనె for నూనె); Translate can only transliterate a
+  word that doesn't exist. Editable English is the remedy.
 
 - Extract has **no `content_type` option** — that's Parse. The plan's mention of
   `content_type: "mixed"` was wrong; one call handles every document type.

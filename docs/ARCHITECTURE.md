@@ -3,8 +3,11 @@
 What is built and deployed today, drawn from the code. Planned features are in
 their own section at the end, drawn dashed.
 
-The shipped slice: sign in, photograph any bill, read it with Sarvam Vision,
-check the draft, save it, see it in your list.
+The shipped slice: sign in with Google or email, set a monthly budget, see
+what's left to spend and where the money went by category, add a kharcha by
+photo (Sarvam Vision) or by typing, check and correct every field (with an
+optional "Show in English" from Sarvam Translate), save it, then browse, open,
+edit or delete any bill.
 
 ## 1. System context (C4 level 1)
 
@@ -13,16 +16,23 @@ flowchart LR
     user(["Person on a phone browser"])
     kharcha["Kharcha<br/>Next.js app on Vercel"]
     supabase[("Supabase<br/>Auth + Postgres")]
-    sarvam["Sarvam AI<br/>Doc AI, sarvam-vision-v1"]
+    google["Google<br/>identity provider"]
+    docai["Sarvam Doc AI<br/>sarvam-vision-v1"]
+    mayura["Sarvam Translate<br/>mayura:v1"]
 
-    user -- "HTTPS: sign in, upload bill photo, confirm and save" --> kharcha
+    user -- "HTTPS: sign in, scan or type a bill, confirm, browse" --> kharcha
     kharcha -- "Auth and SQL as the signed-in user, RLS enforced" --> supabase
-    kharcha -- "Server-side only, api-subscription-key header" --> sarvam
+    supabase -- "Google sign-in via OAuth redirects" --> google
+    kharcha -- "Read a bill photo, server-side" --> docai
+    kharcha -- "Shop and item names to English, server-side" --> mayura
 ```
 
-The browser never talks to Sarvam and never sees the Sarvam key. It talks to
-Supabase only through the app, using the public publishable key, which grants
-nothing beyond what row-level security allows.
+The browser never talks to Sarvam and never sees the Sarvam key: both Sarvam
+calls go through `lib/sarvam/client.ts`, which imports `server-only` so the
+build fails if it is ever bundled for the browser. Google is reached only
+through Supabase Auth; the app never handles a Google token. The app talks to
+Supabase with the public publishable key, which grants nothing beyond what
+row-level security allows.
 
 ## 2. Containers (C4 level 2)
 
@@ -31,81 +41,165 @@ flowchart TB
     user(["Phone browser"])
 
     subgraph vercel["Vercel: Next.js 16 app"]
-        proxy["proxy.ts<br/>refreshes Supabase session on every request,<br/>redirects signed-out users to /login"]
-        pages["Pages<br/>/login, / (scan + saved list)"]
-        capture["components/capture.tsx<br/>client: downscale photo, show draft"]
-        authActions["Server actions<br/>app/login/actions.ts<br/>signIn, signUp, signOut"]
-        callback["Route handler<br/>GET /auth/callback<br/>email-confirm code to session"]
+        proxy["proxy.ts<br/>refreshes the Supabase session on every request,<br/>sends signed-out users to /login"]
+        pages["Server pages<br/>/ home: budget, left to spend, category bars, recent<br/>/add, /spending, /bills/id, /bills/id/edit<br/>/login, /login/email"]
+        client["Client components<br/>add-flow.tsx: choose, reading, error, confirm<br/>receipt-form.tsx: confirm and correct, Show in English<br/>spending-list.tsx: search and category filter"]
+        authActions["Server actions<br/>app/login/actions.ts<br/>signIn, signUp, signInWithGoogle, signOut"]
+        callback["Route handler<br/>GET /auth/callback<br/>exchangeCodeForSession"]
+        dataActions["Server actions<br/>app/actions.ts<br/>saveReceipt, updateReceipt, deleteReceipt, setBudget"]
         parse["Route handler<br/>POST /api/receipts/parse"]
-        save["Server action<br/>app/actions.ts saveReceipt"]
-        sarvamLib["lib/sarvam/client.ts + docai.ts<br/>server-only"]
+        translate["Route handler<br/>POST /api/translate"]
+        reads["lib/khata.ts reads<br/>+ budget.ts, categories.ts, receipts.ts, dates.ts"]
+        sarvamLib["lib/sarvam<br/>client.ts, docai.ts, translate.ts<br/>server-only"]
     end
 
     subgraph supa["Supabase"]
-        sbAuth["Supabase Auth<br/>email + password"]
-        db[("Postgres<br/>5 tables, RLS own-rows")]
+        sbAuth["Supabase Auth<br/>Google + email and password"]
+        db[("Postgres<br/>5 tables, RLS own rows")]
     end
 
-    docai["Sarvam Doc AI<br/>sarvam-vision-v1, extract job"]
+    google["Google OAuth"]
+    docai["Sarvam Doc AI<br/>sarvam-vision-v1"]
+    mayura["Sarvam Translate<br/>mayura:v1"]
 
     user --> proxy --> pages
-    pages --> capture
-    pages --> authActions
-    capture -- "multipart upload" --> parse
-    capture -- "confirmed draft" --> save
+    pages --> client
+    pages -- "login form, account menu" --> authActions
+    pages -- "loadHome, loadAllReceipts, loadReceipt" --> reads
+    reads -- "select as user" --> db
+    client -- "multipart photo" --> parse
+    client -- "names to translate" --> translate
+    client -- "confirmed draft, delete, budget" --> dataActions
+    dataActions -- "insert, update, delete as user" --> db
+    proxy -- "getClaims" --> sbAuth
     authActions --> sbAuth
     callback --> sbAuth
-    proxy -- "getClaims" --> sbAuth
-    parse -- "currentUserId" --> sbAuth
-    parse --> sarvamLib --> docai
-    save -- "insert as user" --> db
-    pages -- "select last 20 receipts" --> db
+    sbAuth --> google
+    parse --> sarvamLib
+    translate --> sarvamLib
+    sarvamLib --> docai
+    sarvamLib --> mayura
 ```
 
 Every Supabase call goes through a per-request server client built from the
 user's cookies (`lib/supabase/server.ts`), so Postgres RLS, not app code,
 decides which rows a user can touch. `proxy.ts` skips the redirect for `/api`,
-so the parse route does its own sign-in check before it spends Sarvam credits.
+so the parse and translate routes each check sign-in (`currentUserId`) before
+they spend Sarvam credits.
 
-## 3. Scan and save
+Every figure on screen comes from SQL rows summed in pure, unit-tested
+functions: `leftToSpend` (budget minus this month's spend, plus a per-day
+figure), `spendByCategory` (each item's amount to its category, the rest of the
+bill to the bill's main category) and `cleanDraft`. A bill counts in the month
+of its `receipt_date`, or its save date when it has none. Vitest covers
+`lib/budget`, `categories`, `dates`, `receipts` and `translate-text` in
+`tests/`.
+
+## 3. Scan, confirm and save
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor U as User
-    participant C as Capture (browser)
+    participant A as AddFlow (browser)
     participant P as POST /api/receipts/parse
     participant D as Sarvam Doc AI
+    participant F as ReceiptForm (browser)
+    participant T as POST /api/translate
+    participant M as Sarvam Translate
     participant S as saveReceipt (server action)
     participant DB as Supabase Postgres
 
-    U->>C: Pick or snap a photo or PDF
-    C->>C: Re-encode to JPEG, 2000px long edge, quality 0.85 (Vercel body cap 4.5 MB)
-    C->>P: multipart file
-    P->>P: Signed in? JPEG/PNG/WebP/PDF? Under 4 MB?
-    P->>D: docAi.extract with receipt JSON schema, language indic
+    U->>A: Snap a bill, or pick a photo or PDF from the gallery
+    A->>A: Reading screen. Re-encode to JPEG, 2000px long edge, quality 0.85
+    A->>P: multipart file
+    P->>P: Signed in? JPEG, PNG, WebP or PDF? Under 4 MB?
+    P->>D: docAi.extract with the receipt schema incl. categories, language indic
     loop until terminal status, backoff 1s to 4s, 90s deadline
         P->>D: getStatus(jobId)
     end
     P->>D: getResults(jobId)
-    P-->>C: Draft receipt: source_type, merchant, date, total, items
-    C-->>U: Draft card, plus a warning if items do not sum to the total
-    Note over C,DB: Nothing is stored until the user confirms
-    U->>C: Tap "Looks right — save"
-    C->>S: saveReceipt(draft)
-    S->>S: Check session, cleanDraft re-validates every field, reject if no total
+    P-->>A: Draft: source_type, merchant, category, date, total, items
+    alt request failed, or no total and no items
+        A-->>U: Error screen. Try another photo, or type it instead
+    else draft found
+        A->>F: Confirm screen with the draft
+    end
+    Note over F,DB: Nothing is stored until the user taps Save
+    opt Show in English
+        U->>F: Tap Show in English
+        F->>T: Names in another script that have no English yet
+        T->>M: One call per unique name, 6 in parallel, auto to en-IN
+        M-->>T: English text
+        T-->>F: English names, same order
+    end
+    U->>F: Fix any field or item category, tap Save
+    F->>T: Fill any English still missing. If this fails, save goes ahead
+    F->>S: saveReceipt(draft, source)
+    S->>S: Check session. cleanDraft re-validates every field, sets normalized_name and the main category
     S->>DB: insert receipts row (user_id defaults to auth.uid())
     S->>DB: insert line_items rows
     alt line_items insert fails
         S->>DB: delete the receipts row
     end
-    S-->>C: ok, revalidate /
-    C-->>U: Saved list refreshes
+    S-->>F: ok, revalidate the layout
+    F-->>U: Back to home with left to spend updated
 ```
 
 One Doc AI call handles handwritten slips, printed bills and UPI or bank-SMS
 screenshots. A screenshot comes back with a total and no line items, which is a
-valid draft, not an error.
+valid draft, not an error. Translate makes one Mayura call per name, because
+batching names into one newline-joined call mistranslated them; plain ASCII
+names pass through with no call. Originals stay in `merchant` and
+`description`; English goes beside them.
+
+`cleanDraft` (`lib/receipts.ts`) runs on the server for every save: it keeps
+names to 200 characters and items to 200, drops non-numeric amounts, derives
+`normalized_name` from the English name (lower-cased, trimmed) and sets the
+bill's `category` to the category with the most spend among its items, else the
+user's pick, else `other`.
+
+The same `ReceiptForm` serves three paths. **Type it** (`/add?mode=type`, or
+from the chooser or error screen) opens it on a blank draft and saves with
+`source = manual`. **Edit** (`/bills/[id]/edit`) calls `updateReceipt`, which
+updates the receipt, deletes its line items and re-inserts them with
+`is_corrected = true`. **Delete** on `/bills/[id]` calls `deleteReceipt`; line
+items go with it by `on delete cascade`.
+
+### Google sign-in
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant L as /login page
+    participant A as signInWithGoogle (server action)
+    participant SA as Supabase Auth
+    participant G as Google
+    participant C as GET /auth/callback
+
+    U->>L: Tap Continue with Google
+    L->>A: form submit
+    A->>A: signInWithOAuth builds the Supabase authorize URL, PKCE verifier saved in a cookie
+    A-->>U: redirect to Supabase authorize, return address is this app's /auth/callback
+    U->>SA: GET authorize
+    SA-->>U: redirect to Google
+    U->>G: Pick account and consent
+    G-->>U: redirect to the Supabase callback
+    U->>SA: GET Supabase callback
+    SA-->>U: redirect to /auth/callback with a one-time code
+    U->>C: GET /auth/callback with code
+    C->>SA: exchangeCodeForSession(code)
+    SA-->>C: session
+    C-->>U: session cookies set, redirect to /
+```
+
+Google redirects only to the Supabase callback, never to the app. If there is
+no code or the exchange fails, `/auth/callback` sends the user to
+`/login?error=cancelled` (they backed out at Google) or `/login?error=google`.
+It always redirects to the app's own pages, never to a URL from the query
+string. Email and password (`/login/email`, `signIn` and `signUp`) is the
+fallback; the sign-up confirmation link also lands on `/auth/callback`.
 
 ## 4. Data model
 
@@ -133,13 +227,15 @@ erDiagram
         uuid id PK
         uuid user_id FK
         text source "photo, voice, manual"
-        text source_type
-        text merchant
-        text merchant_en
+        text source_type "Doc AI guess"
+        text merchant "original script"
+        text merchant_en "Sarvam Translate"
+        text category "main category, one of 12 keys"
         date receipt_date
         numeric total
         text image_path
-        jsonb raw
+        jsonb raw "draft as confirmed"
+        timestamptz created_at
     }
     LINE_ITEMS {
         uuid id PK
@@ -147,13 +243,13 @@ erDiagram
         uuid user_id FK "copied in for RLS"
         int position
         text description "original script"
-        text description_en
-        text normalized_name
+        text description_en "Sarvam Translate"
+        text normalized_name "price-memory key"
         text quantity
         numeric unit_price
         numeric amount
-        text category
-        boolean is_corrected
+        text category "one of 12 keys"
+        boolean is_corrected "true after an edit"
     }
     KNOWLEDGE {
         uuid id PK
@@ -170,47 +266,67 @@ erDiagram
 Source: `supabase/schema.sql`. RLS is on for all five tables: an "own rows"
 policy (`auth.uid() = user_id`, or `= id` for profiles) for every operation,
 plus a restrictive insert policy so a line item can only point at a receipt the
-same user owns. `anon` has no grants. Today the app writes only `receipts` and
-`line_items`; the other tables and columns such as `merchant_en` and
-`normalized_name` are ready for the planned features below.
+same user owns. `anon` has no grants.
+
+The Dec 26 migration added `receipts.category` and a check constraint on both
+`receipts.category` and `line_items.category` that allows only the 12 keys in
+`lib/categories.ts`: `groceries`, `vegetables`, `dining`, `transport`, `fuel`,
+`bills`, `rent`, `shopping`, `health`, `education`, `entertainment`, `other`.
+Doc AI assigns a category per item and per bill; the user can change any of
+them on the confirm screen.
+
+Today the app writes `budgets` (one row per month, upserted), `receipts` and
+`line_items`. `profiles`, `knowledge` and `receipts.image_path` exist but are
+not used yet.
 
 ## 5. Planned, not built yet
 
-Everything dashed below is in `docs/PLAN.md` but **not in the code yet**.
+Everything dashed below is in `docs/PLAN.md` but **not in the code yet**. The
+Analysis, Ask and Knows you tabs exist in the bottom nav as placeholder pages,
+and "Say it" shows as "Coming soon" on the home and Add screens.
 
 ```mermaid
 flowchart LR
     app["Kharcha app<br/>(built)"]
 
     subgraph planned["Planned"]
-        knowledge["POST /api/knowledge<br/>commitments, goals, context"]
-        ask["POST /api/ask<br/>can I afford this?"]
-        budget["/api/budget<br/>what's left this month"]
-        analysis["/api/analysis<br/>monthly breakdown + short note"]
+        knowledge["Knows you<br/>commitments, goals, context"]
+        ask["Ask<br/>can I afford this?"]
+        analysis["Analysis<br/>monthly breakdown + short note"]
+        voice["Say it<br/>spoken entry on Add"]
+        left2["What's left, full version<br/>minus commitments and goal set-aside"]
+        price["Price memory<br/>keyed on normalized_name"]
+        demo["Demo mode<br/>seeded account, no sign-up"]
+        lang["Language picker<br/>one extra language beside English"]
     end
 
     stt["Saaras STT<br/>saaras:v4"]
     tts["Bulbul TTS<br/>bulbul:v4-flash"]
     llm["Sarvam 105B<br/>sarvam-105b"]
-    translate["Sarvam Translate<br/>mayura:v1"]
 
     app -.-> knowledge
     app -.-> ask
-    app -.-> budget
     app -.-> analysis
+    app -.-> voice
+    app -.-> price
+    app -.-> demo
+    app -.-> lang
+    knowledge -.-> left2
     knowledge -.-> stt
     knowledge -.-> llm
+    voice -.-> stt
     ask -.-> stt
     ask -.-> llm
     ask -.-> tts
     analysis -.-> llm
-    app -.-> translate
 
     classDef todo stroke-dasharray: 5 5,fill:#f6f6f6,color:#555
-    class knowledge,ask,budget,analysis,stt,tts,llm,translate todo
+    class knowledge,ask,analysis,voice,left2,price,demo,lang,stt,tts,llm todo
 ```
 
 The rule for these when they land: every figure comes from SQL, and Sarvam 105B
 only writes prose around numbers it was handed. Voice input (Saaras) is capped
-at 30 seconds per request. Also not built: Google sign-in, keeping receipt
-images in Supabase Storage, and editing a draft's fields before saving.
+at 30 seconds per request. "What's left" today is budget minus spent
+(`leftToSpend` in `lib/budget.ts`); once Knows you lands it will also subtract
+upcoming commitments and goal set-aside. Also not built: keeping receipt images
+in Supabase Storage.
