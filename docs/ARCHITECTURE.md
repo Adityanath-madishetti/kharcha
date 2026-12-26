@@ -49,7 +49,8 @@ flowchart TB
         dataActions["Server actions<br/>app/actions.ts<br/>saveReceipt, updateReceipt, deleteReceipt, setBudget"]
         parse["Route handler<br/>POST /api/receipts/parse"]
         translate["Route handler<br/>POST /api/translate"]
-        reads["lib/khata.ts reads<br/>+ budget.ts, categories.ts, receipts.ts, dates.ts"]
+        prices["Route handler<br/>POST /api/prices<br/>price memory check"]
+        reads["lib/khata.ts, lib/prices.ts reads<br/>+ budget.ts, categories.ts, pricing.ts, receipts.ts, dates.ts"]
         sarvamLib["lib/sarvam<br/>client.ts, docai.ts, translate.ts<br/>server-only"]
     end
 
@@ -69,6 +70,9 @@ flowchart TB
     reads -- "select as user" --> db
     client -- "multipart photo" --> parse
     client -- "names to translate" --> translate
+    client -- "items to price-check" --> prices
+    prices -- "past line items as user" --> db
+    prices --> sarvamLib
     client -- "confirmed draft, delete, budget" --> dataActions
     dataActions -- "insert, update, delete as user" --> db
     proxy -- "getClaims" --> sbAuth
@@ -206,6 +210,18 @@ It always redirects to the app's own pages, never to a URL from the query
 string. Email and password (`/login/email`, `signIn` and `signUp`) is the
 fallback; the sign-up confirmation link also lands on `/auth/callback`.
 
+### Price memory
+
+`POST /api/prices` takes the items on the confirm screen, gets an English name
+for any written in another script (Sarvam Translate, so "టమాటా" and "Tomato"
+share the key `tomato`), reads the user's past line items with those keys and
+returns one flag or null per item. The rules are plain arithmetic in
+`lib/pricing.ts`: prices compared per unit (kg, litre, piece, packet), at least
+2 past purchases, at least 15% more and at least ₹5 more on the line; "usual"
+is the median at the shop you mostly buy it from. Home's price note
+(`loadOvercharge` in `lib/prices.ts`) is the newest such line in the last two
+weeks, compared only with purchases made before it. No AI decides a flag (D30).
+
 ## 4. Data model
 
 ```mermaid
@@ -300,7 +316,6 @@ flowchart LR
         analysis["Analysis<br/>monthly breakdown + short note"]
         voice["Say it<br/>spoken entry on Add"]
         left2["What's left, full version<br/>minus commitments and goal set-aside"]
-        price["Price memory<br/>keyed on normalized_name"]
         demo["Demo mode<br/>seeded account, no sign-up"]
         lang["Language picker<br/>one extra language beside English"]
     end
@@ -313,7 +328,6 @@ flowchart LR
     app -.-> ask
     app -.-> analysis
     app -.-> voice
-    app -.-> price
     app -.-> demo
     app -.-> lang
     knowledge -.-> left2
@@ -326,7 +340,7 @@ flowchart LR
     analysis -.-> llm
 
     classDef todo stroke-dasharray: 5 5,fill:#f6f6f6,color:#555
-    class knowledge,ask,analysis,voice,left2,price,demo,lang,stt,tts,llm todo
+    class knowledge,ask,analysis,voice,left2,demo,lang,stt,tts,llm todo
 ```
 
 The rule for these when they land: every figure comes from SQL, and Sarvam 105B

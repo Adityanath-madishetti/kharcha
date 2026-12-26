@@ -89,6 +89,14 @@ the conversation. Newest day first.
   skeletons for home, all spending and a bill; current tab is a plain label;
   Supabase calls time out after 10 s; `app/error.tsx` retry. Measured on
   production: feedback in ~30 ms, figures in ~330 ms.
+- **Price memory (D30):** `lib/pricing.ts` (quantity reader, per-unit
+  comparison, thresholds), `/api/prices`, a note under a dearer item on the
+  confirm screen, and the design's price card on home. Plain arithmetic over
+  the user's own bills; Translate only supplies the matching key. Local E2E:
+  history from zero, per-unit (2kg / 500g), Telugu and Hindi names matching
+  "Tomato", edit excludes its own bill, thresholds at the line, bad requests
+  rejected. Fixed from it: "usual" at your usual shop now uses only that
+  shop's prices; English plurals fold ("Tomatoes" = "Tomato"). Tests: 94.
 
 ### Next (Dec 26 — discuss each with the builder before building)
 
@@ -102,7 +110,7 @@ the conversation. Newest day first.
 - [x] Budget + "what's left" home screen (commitments and goals join on Day 3)
 - [x] Categories per item via Doc AI (D26); bill-level category for total-only entries
 - [ ] Language picker: English + one extra language (D25)
-- [ ] Price memory: per-item history, overcharge flag
+- [x] Price memory: per-item history, overcharge flag
 - [ ] Optional, builder to decide: per-user daily scan cap
 
 ### Learned

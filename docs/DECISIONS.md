@@ -212,3 +212,16 @@ the ocean twice, about 1.3 s a tap with no feedback. Fixed with
 once. The current tab is no longer a link. Supabase calls time out after 10 s,
 and `app/error.tsx` offers a retry. Don't move the region back without moving
 Supabase too.
+
+### D30 — Price memory is arithmetic, with conservative thresholds
+**Dec 26.** Builder agreed the defaults. A flag needs at least 2 past
+purchases of the same item, a price at least 15% higher per unit, and at least
+₹5 more on the line; otherwise nothing is said. Prices are compared per unit
+(kg, litre, piece, packet, or a bare count); a line with no quantity is only
+compared with no-quantity lines at the same shop. "Usual" is the median at the
+shop holding at least half the purchases, else across all shops. Items match on
+the English name (Sarvam Translate), lower-cased, with a plain plural folded,
+so "టమాటా", "टमाटर", "Tomatoes" and "Tomato" are one item. Synonyms (brinjal /
+eggplant) don't match yet; the user can correct the English name. A missed
+match means a missed flag, never a wrong one.
+
