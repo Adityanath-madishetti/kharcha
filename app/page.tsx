@@ -16,12 +16,17 @@ export default async function Home() {
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth?.claims?.sub) redirect("/login");
   const email = (auth.claims.email as string) ?? "";
-  const initials = email.slice(0, 2).toUpperCase() || "ME";
+  // Display only: user_metadata is user-editable, so it is never used for access.
+  const meta = (auth.claims.user_metadata ?? {}) as { full_name?: string; name?: string };
+  const name = (meta.full_name || meta.name || "").trim();
+  const provider = (auth.claims.app_metadata as { provider?: string } | undefined)?.provider ?? "email";
+  const initials =
+    (name ? name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("") : email.slice(0, 2)).toUpperCase() || "ME";
 
   const h = await loadHome();
   const month = monthName(h.month.start);
   const daysText = `${h.month.daysLeft} day${h.month.daysLeft === 1 ? "" : "s"} left`;
-  const menu = <AccountMenu email={email} initials={initials} />;
+  const menu = <AccountMenu email={email} name={name} provider={provider} initials={initials} />;
 
   const recent = h.recent.length > 0 && (
     <section aria-label="Recent" className="flex flex-col">

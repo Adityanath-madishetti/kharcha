@@ -14,7 +14,17 @@ import { signOut } from "@/app/login/actions";
 
 const item = "flex min-h-[54px] cursor-pointer items-center gap-3 rounded-none px-3.5 text-base font-bold text-ink focus:bg-cream";
 
-export function AccountMenu({ email, initials }: { email: string; initials: string }) {
+export function AccountMenu({
+  email,
+  name,
+  provider,
+  initials,
+}: {
+  email: string;
+  name: string;
+  provider: string;
+  initials: string;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -36,8 +46,11 @@ export function AccountMenu({ email, initials }: { email: string; initials: stri
             {initials}
           </span>
           <span className="flex min-w-0 flex-col">
-            <span className="truncate text-base font-extrabold">{email}</span>
-            <span className="text-[13px] text-muted-ink">Signed in with email</span>
+            <span className="truncate text-base font-extrabold">{name || email}</span>
+            <span className="truncate text-[13px] text-muted-ink">
+              {provider === "google" ? "Signed in with Google" : "Signed in with email"}
+              {name ? ` · ${email}` : ""}
+            </span>
           </span>
         </div>
         <div className="py-1">

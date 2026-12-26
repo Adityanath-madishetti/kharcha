@@ -39,6 +39,27 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   redirect("/");
 }
 
+// Google sign-in: Supabase builds the Google URL (with a PKCE verifier kept in
+// a cookie), Google sends the user back to Supabase, and Supabase sends them to
+// /auth/callback with a one-time code. The return address is fixed to this
+// app's own origin, so it can't be pointed elsewhere.
+export async function signInWithGoogle() {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? (host?.startsWith("localhost") ? "http" : "https");
+  const origin = h.get("origin") ?? (host ? `${proto}://${host}` : "");
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${origin}/auth/callback` },
+  });
+  if (error || !data.url) {
+    console.error("google sign-in start failed:", error?.message);
+    redirect("/login?error=google");
+  }
+  redirect(data.url);
+}
+
 export async function signOut() {
   const supabase = await supabaseServer();
   await supabase.auth.signOut();
