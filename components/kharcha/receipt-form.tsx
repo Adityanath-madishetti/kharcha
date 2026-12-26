@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Check, Plus, X } from "lucide-react";
 import { saveReceipt, updateReceipt } from "@/app/actions";
@@ -70,6 +70,9 @@ export function ReceiptForm({
   const [total, setTotal] = useState(toStr(initial.total));
   const [rows, setRows] = useState<Row[]>(() => (initial.items ?? []).map((i) => row(i)));
   const [error, setError] = useState<string | null>(null);
+  // Typed entries and edits: the items-vs-total check waits until Save.
+  const [gapAsked, setGapAsked] = useState(false);
+  const gapRef = useRef<HTMLDivElement>(null);
   const [saving, startSaving] = useTransition();
 
   const itemSum = useMemo(
@@ -79,6 +82,11 @@ export function ReceiptForm({
   const totalNum = toNum(total);
   const counted = rows.filter((r) => toNum(r.amount) != null).length;
   const gap = totalNum != null && counted > 0 ? Math.round((totalNum - itemSum) * 100) / 100 : 0;
+  const hasGap = Math.abs(gap) >= 0.5;
+  const scanned = mode.kind === "new" && mode.source === "photo";
+  // A scanned bill shows the gap at once: it is how a misread line is caught.
+  // A typed entry shows it only after Save, so it doesn't nag mid-entry.
+  const showGap = hasGap && (scanned || gapAsked);
 
   const setRow = (key: number, patch: Partial<Row>) =>
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -125,10 +133,18 @@ export function ReceiptForm({
   // already in English (no translation needed).
   const enOf = (name: string, en: string) => en || (needsTranslation(name) ? "" : name);
 
-  function save() {
+  function save(force = false) {
     setError(null);
     if (totalNum == null || totalNum <= 0) {
       setError(total.trim() ? "Enter the total as a number, like 780." : "Add the total amount before saving.");
+      return;
+    }
+    if (hasGap && !scanned && !force) {
+      setGapAsked(true);
+      requestAnimationFrame(() => {
+        gapRef.current?.scrollIntoView({ block: "center" });
+        gapRef.current?.focus({ preventScroll: true });
+      });
       return;
     }
     startSaving(async () => {
@@ -162,8 +178,6 @@ export function ReceiptForm({
       router.refresh();
     });
   }
-
-  const scanned = mode.kind === "new" && mode.source === "photo";
 
   return (
     <>
@@ -229,7 +243,7 @@ export function ReceiptForm({
 
         {rows.length === 0 && (
           <div className="flex flex-col gap-1">
-            <label htmlFor="f-cat" className="text-[13px] font-bold text-muted-ink">Category</label>
+            <label htmlFor="f-cat" className="text-[13px] font-bold text-muted-ink">Category of this spend</label>
             <select
               id="f-cat"
               value={category}
@@ -241,6 +255,7 @@ export function ReceiptForm({
                 <option key={c.key} value={c.key}>{c.label}</option>
               ))}
             </select>
+            <p className="text-[13px] text-muted-ink">Add items to give each its own.</p>
           </div>
         )}
 
@@ -337,7 +352,7 @@ export function ReceiptForm({
           </div>
           <button
             type="button"
-            onClick={() => setRows((rs) => [...rs, row()])}
+            onClick={() => setRows((rs) => [...rs, { ...row(), category: rs.at(-1)?.category || category }])}
             className="mt-1.5 flex h-[46px] items-center justify-center gap-2 rounded-xl border-2 border-dashed border-plum text-base font-extrabold text-plum hover:bg-blush/30"
           >
             <Plus className="size-5" strokeWidth={2.4} />
@@ -345,22 +360,29 @@ export function ReceiptForm({
           </button>
         </section>
 
-        {gap !== 0 && Math.abs(gap) >= 0.5 && (
-          <div role="status" className="flex flex-col gap-2.5 rounded-[14px] border-[1.5px] border-notice-edge bg-notice px-3.5 py-3">
+        {showGap && (
+          <div
+            ref={gapRef}
+            tabIndex={-1}
+            role="status"
+            className="flex scroll-mb-40 flex-col gap-2.5 rounded-[14px] border-[1.5px] border-notice-edge bg-notice px-3.5 py-3 outline-none"
+          >
             <div className="flex items-start gap-2.5 text-notice-ink">
               <AlertTriangle className="mt-0.5 size-5 flex-none text-danger" />
               <p className="text-[15px] leading-snug font-medium">
                 {gap > 0 ? (
                   <>
-                    Items add up to <b>{inr(itemSum)}</b>, but the bill says <b>{inr(totalNum)}</b>.{" "}
+                    Items add up to <b>{inr(itemSum)}</b>, but {scanned ? "the bill says" : "the total is"}{" "}
+                    <b>{inr(totalNum)}</b>.{" "}
                     {scanned
                       ? <>{inr(gap)} isn&apos;t matched to an item. It may be tax, or a line that wasn&apos;t read.</>
                       : <>Add the rest as its own item, or change the total.</>}
                   </>
                 ) : (
                   <>
-                    Items add up to <b>{inr(itemSum)}</b>, more than the bill total of <b>{inr(totalNum)}</b>.
-                    It may be a discount, or a misread amount.
+                    Items add up to <b>{inr(itemSum)}</b>, more than the {scanned ? "bill " : ""}total of{" "}
+                    <b>{inr(totalNum)}</b>.{" "}
+                    {scanned ? "It may be a discount, or a misread amount." : "Fix an amount, or change the total."}
                   </>
                 )}
               </p>
@@ -369,7 +391,7 @@ export function ReceiptForm({
               {gap > 0 && (
                 <button
                   type="button"
-                  onClick={() => setRows((rs) => [...rs, { ...row(), name: "Other", amount: String(gap) }])}
+                  onClick={() => setRows((rs) => [...rs, { ...row(), name: "Other", category: "other", amount: String(gap) }])}
                   className="min-h-10 rounded-[10px] border-[1.5px] border-notice-ink bg-white px-3 text-sm font-bold text-notice-ink"
                 >
                   Add {inr(gap)} as “Other”
@@ -380,8 +402,18 @@ export function ReceiptForm({
                 onClick={() => setTotal(String(itemSum))}
                 className="min-h-10 px-3 text-sm font-bold text-notice-ink underline"
               >
-                Change total
+                Change total to {inr(itemSum)}
               </button>
+              {!scanned && (
+                <button
+                  type="button"
+                  onClick={() => save(true)}
+                  disabled={saving}
+                  className="min-h-10 px-3 text-sm font-bold text-notice-ink underline"
+                >
+                  Save anyway
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -393,7 +425,7 @@ export function ReceiptForm({
             {error}
           </p>
         )}
-        <button type="button" onClick={save} disabled={saving} className={btn.primary}>
+        <button type="button" onClick={() => save()} disabled={saving} className={btn.primary}>
           <Check className="size-[22px]" strokeWidth={2.6} />
           {saving ? "Saving…" : mode.kind === "edit" ? "Save changes" : "Save to khata"}
         </button>
