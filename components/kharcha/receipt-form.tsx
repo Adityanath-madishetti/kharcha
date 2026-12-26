@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Check, Plus, X } from "lucide-react";
 import { saveReceipt, updateReceipt } from "@/app/actions";
 import { type DraftItem, type DraftReceipt, SOURCE_LABEL } from "@/lib/receipts";
 import { CATEGORIES, isCategory } from "@/lib/categories";
 import { needsTranslation } from "@/lib/translate-text";
+import type { PriceFlag } from "@/lib/pricing";
 import { inr, btn } from "./ui";
 
 // Confirm and correct: the one screen every amount passes through before it
@@ -73,6 +74,9 @@ export function ReceiptForm({
   // Typed entries and edits: the items-vs-total check waits until Save.
   const [gapAsked, setGapAsked] = useState(false);
   const gapRef = useRef<HTMLDivElement>(null);
+  // Price memory: a flag per row, kept with the row's contents when it was
+  // checked, so a flag never shows against an amount it wasn't computed for.
+  const [flags, setFlags] = useState<Map<number, { sig: string; flag: PriceFlag }>>(() => new Map());
   const [saving, startSaving] = useTransition();
 
   const itemSum = useMemo(
@@ -87,6 +91,69 @@ export function ReceiptForm({
   // A scanned bill shows the gap at once: it is how a misread line is caught.
   // A typed entry shows it only after Save, so it doesn't nag mid-entry.
   const showGap = hasGap && (scanned || gapAsked);
+
+  const flagSig = (r: Row) => JSON.stringify([merchant.trim(), r.name.trim(), r.quantity.trim(), toNum(r.amount)]);
+  const flagOf = (r: Row) => {
+    const f = flags.get(r.key);
+    return f && f.sig === flagSig(r) ? f.flag : null;
+  };
+
+  const applyPrices = useEffectEvent(
+    (items: Row[], sentMerchant: string, body: { flags?: (PriceFlag | null)[]; english?: { names?: string[]; merchant?: string } }) => {
+      // Keep any English the server fetched, unless the name changed meanwhile.
+      const en = new Map(items.map((r, i) => [r.key, { name: r.name, en: body.english?.names?.[i] ?? "" }]));
+      setRows((rs) => rs.map((r) => {
+        const e = en.get(r.key);
+        return e?.en && r.name === e.name && !r.name_en ? { ...r, name_en: e.en } : r;
+      }));
+      if (body.english?.merchant && merchant === sentMerchant && !merchantEn) setMerchantEn(body.english.merchant);
+      const next = new Map<number, { sig: string; flag: PriceFlag }>();
+      items.forEach((r, i) => {
+        const f = body.flags?.[i];
+        if (f) next.set(r.key, { sig: JSON.stringify([sentMerchant.trim(), r.name.trim(), r.quantity.trim(), toNum(r.amount)]), flag: f });
+      });
+      setFlags(next);
+    },
+  );
+  // Ask the server how each item's price compares with what this person
+  // usually pays. Runs a moment after typing stops; reads only.
+  const checkPrices = useEffectEvent(async (signal: AbortSignal) => {
+    const items = rows.filter((r) => (r.name.trim() || r.name_en.trim()) && toNum(r.amount) != null);
+    if (!items.length) return setFlags(new Map());
+    const sentMerchant = merchant;
+    try {
+      const res = await fetch("/api/prices", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        signal,
+        body: JSON.stringify({
+          merchant: merchant.trim(),
+          merchant_en: merchantEn.trim(),
+          exclude: mode.kind === "edit" ? mode.id : undefined,
+          items: items.map((r) => ({
+            name: r.name.trim(),
+            name_en: r.name_en.trim(),
+            quantity: r.quantity.trim(),
+            amount: toNum(r.amount),
+          })),
+        }),
+      });
+      if (!res.ok) return; // a price check is a nicety: never block or nag over it
+      const body = await res.json();
+      applyPrices(items, sentMerchant, body);
+    } catch {
+      // aborted by newer typing, or offline: say nothing
+    }
+  });
+  const priceInputs = JSON.stringify([merchant, merchantEn, rows.map((r) => [r.key, r.name, r.name_en, r.quantity, r.amount])]);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => checkPrices(ctrl.signal), 900);
+    return () => {
+      clearTimeout(t);
+      ctrl.abort();
+    };
+  }, [priceInputs]);
 
   const setRow = (key: number, patch: Partial<Row>) =>
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -347,6 +414,7 @@ export function ReceiptForm({
                     onChange={(v) => setRow(r.key, { category: v })}
                   />
                 </div>
+                <PriceNote flag={flagOf(r)} />
               </div>
             ))}
           </div>
@@ -450,5 +518,22 @@ function CategorySelect({ label, value, onChange }: { label: string; value: stri
         <option key={c.key} value={c.key}>{c.label}</option>
       ))}
     </select>
+  );
+}
+
+// "₹40/kg — you usually pay ₹28/kg at Rythu Bazaar. ₹12 more." Shown under an
+// item only when price memory found it clearly dearer than usual.
+function PriceNote({ flag }: { flag: PriceFlag | null }) {
+  if (!flag) return null;
+  const where = flag.usualShop ? ` at ${flag.usualShop}` : flag.here ? " here" : "";
+  return (
+    <p className="col-span-4 flex items-start gap-1.5 rounded-lg bg-notice px-2.5 py-1.5 text-[13px] leading-snug font-medium text-notice-ink">
+      <AlertTriangle className="mt-px size-4 flex-none text-danger" role="img" aria-label="Price alert" />
+      <span>
+        <b className="text-danger">{inr(flag.paid)}{flag.per}</b> — you usually pay {inr(flag.usual)}
+        {flag.per}
+        {where}. <span className="whitespace-nowrap">{inr(flag.extra)} more.</span>
+      </span>
+    </p>
   );
 }

@@ -20,8 +20,19 @@ export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) =>
   return out;
 }
 
-// The price-memory matching key: the English name, lower-cased and trimmed.
+// The price-memory matching key: the English name, lower-cased and trimmed,
+// with a plain English plural on the last word folded to the singular, so
+// "Tomatoes" and "Tomato" are one item. Deliberately simple: it only has to
+// be applied the same way when saving and when looking up.
 export function normalizeName(english: string | null | undefined) {
-  const n = (english ?? "").toLowerCase().replace(/\s+/g, " ").trim();
-  return n || null;
+  const n = (english ?? "").toLowerCase().replace(/[.,;:!]+$/, "").replace(/\s+/g, " ").trim();
+  if (!n) return null;
+  return n.replace(/([a-z]+)$/, (w) => singular(w));
+}
+
+function singular(w: string) {
+  if (w.length > 5 && w.endsWith("ies")) return w.slice(0, -3) + "y"; // berries → berry
+  if (w.length >= 6 && w.endsWith("oes")) return w.slice(0, -2); // tomatoes → tomato
+  if (w.length > 3 && w.endsWith("s") && !/(ss|us|is)$/.test(w)) return w.slice(0, -1); // onions → onion
+  return w;
 }

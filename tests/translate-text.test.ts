@@ -38,4 +38,20 @@ describe("normalizeName", () => {
     expect(normalizeName("")).toBeNull();
     expect(normalizeName(null)).toBeNull();
   });
+  it("folds a plain English plural on the last word", () => {
+    expect(normalizeName("Tomatoes")).toBe("tomato");
+    expect(normalizeName("Tomato")).toBe("tomato");
+    expect(normalizeName("Potatoes")).toBe("potato");
+    expect(normalizeName("Onions")).toBe("onion");
+    expect(normalizeName("Green chillies")).toBe("green chilly");
+    expect(normalizeName("Bananas.")).toBe("banana");
+    expect(normalizeName("Shoes")).toBe("shoe");
+  });
+  it("leaves words that only look plural", () => {
+    expect(normalizeName("Gas")).toBe("gas");
+    expect(normalizeName("Glass")).toBe("glass");
+    expect(normalizeName("Asparagus")).toBe("asparagus");
+    expect(normalizeName("Toor dal")).toBe("toor dal");
+    expect(normalizeName("Rice")).toBe("rice");
+  });
 });

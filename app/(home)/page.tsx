@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronRight, Mic, PenLine, ScanLine } from "lucide-react";
+import { AlertTriangle, ChevronRight, Mic, PenLine, ScanLine } from "lucide-react";
 import { AccountMenu } from "@/components/kharcha/account-menu";
 import { Band } from "@/components/kharcha/band";
 import { BottomNav } from "@/components/kharcha/bottom-nav";
@@ -9,6 +9,7 @@ import { EntryRow } from "@/components/kharcha/entry-row";
 import { Screen, Soon, inr } from "@/components/kharcha/ui";
 import { effectiveDate, monthName, relativeDay } from "@/lib/dates";
 import { loadHome } from "@/lib/khata";
+import { loadOvercharge } from "@/lib/prices";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export default async function Home() {
@@ -23,7 +24,7 @@ export default async function Home() {
   const initials =
     (name ? name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("") : email.slice(0, 2)).toUpperCase() || "ME";
 
-  const h = await loadHome();
+  const [h, overcharge] = await Promise.all([loadHome(), loadOvercharge()]);
   const month = monthName(h.month.start);
   const daysText = `${h.month.daysLeft} day${h.month.daysLeft === 1 ? "" : "s"} left`;
   const menu = <AccountMenu email={email} name={name} provider={provider} initials={initials} />;
@@ -149,6 +150,8 @@ export default async function Home() {
           </div>
         </section>
 
+        {overcharge && <PriceAlert o={overcharge} />}
+
         {h.byCategory.length > 0 && (
           <section aria-label="Spent by category" className="flex flex-col">
             <div className="mb-0.5 flex items-baseline justify-between">
@@ -210,4 +213,22 @@ function QuickAdd() {
 function ordinal(n: number) {
   if (n % 100 >= 11 && n % 100 <= 13) return "th";
   return ["th", "st", "nd", "rd"][n % 10] ?? "th";
+}
+
+// Price memory's note on home: the newest item in the last two weeks that cost
+// clearly more than you usually pay. Absent when there's nothing to say.
+function PriceAlert({ o }: { o: NonNullable<Awaited<ReturnType<typeof loadOvercharge>>> }) {
+  const name = o.name.charAt(0).toUpperCase() + o.name.slice(1);
+  const where = o.usualShop ? ` at ${o.usualShop}` : o.here ? " there" : "";
+  return (
+    <div className="flex items-start gap-3 rounded-[14px] border-[1.5px] border-notice-edge bg-notice px-3.5 py-3">
+      <AlertTriangle className="mt-0.5 size-[22px] flex-none text-danger" role="img" aria-label="Price alert" />
+      <p className="text-[15px] leading-snug font-medium text-notice-ink">
+        {name} cost <b className="text-danger">{inr(o.paid)}{o.per}</b>
+        {o.shop ? ` at ${o.shop}` : ""}. You usually pay {inr(o.usual)}
+        {o.per}
+        {where}.
+      </p>
+    </div>
+  );
 }
