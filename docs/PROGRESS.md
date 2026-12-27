@@ -140,7 +140,10 @@ the conversation. Newest day first.
   than usual, where it went with last month's marks, and an honesty footer.
   One note per month from Sarvam 105B about the single biggest finding, every
   number checked (EN and TE tested live, 0.2–0.4 s); a quiet month gets one
-  calm line and no model call. `npm run try:analysis`.
+  calm line and no model call. `npm run try:analysis`. Rebuilt to the
+  design-canvas frames, plus "the small ones" (chai 19 × ₹20 = ₹380, 10% of
+  the Goa saving), price creep (sunflower oil +16% since October) and a
+  this month / last month switch.
 - **Demo seed:** three months of realistic bills relative to today (Telugu
   slips, Swiggy screenshots, autos by voice, rent via Mark paid, tomatoes
   dearer at Ratnadeep, oil creeping up). `npm run seed:demo`. Tests: 264.

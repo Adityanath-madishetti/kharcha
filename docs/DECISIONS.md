@@ -365,8 +365,20 @@ apps analyse, and what holds up on little data); the rules that came out of it:
 - **Fast page.** Figures render on the server; the note is fetched after
   (`POST /api/analysis/note`, which re-reads the data itself; the browser sends
   only a language).
+- **The small ones:** a small habit spend (a line of at most ₹150, 4+ times
+  this month, ₹150+ in all, in dining, entertainment, shopping or other; not
+  needs like vegetables or transport), shown as count × usual price, and as a
+  share of this month's goal saving. "=" only when every one cost the same.
+- **Price creep:** an item's price per unit, per month (median, so one odd
+  bill isn't a trend), at least 3 buys over 45 days, bought lately, up 15% or
+  more from the first month to the latest.
+- **Month switch:** last month is shown as finished (analysed on its last
+  day, no forecast, nothing counted as still to pay).
 - Cut: weekday patterns (needs months of data), pie charts, external
-  benchmarks. Still to add: small frequent spends, price creep, one big bill.
+  benchmarks, "one big bill" (the design left it out), and "saves ₹X a month"
+  on the overpaid card (it would be an extrapolation, not a figure from bills).
+- **Design:** the Analysis frames in the design artifact (busy, good, early,
+  Telugu note), built in `app/analysis/page.tsx`.
 - **Demo seed** (`lib/demo-seed.ts`): three months relative to today,
   deterministic, written so every card has something true to say; applied as
   the signed-in user (`lib/demo-apply.ts`, RLS), `npm run seed:demo`.

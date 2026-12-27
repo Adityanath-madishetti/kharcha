@@ -437,7 +437,7 @@ sequenceDiagram
     participant L as Sarvam 105B
     U->>P: open the tab
     P->>D: budget, last + this month's bills with items, older priced lines, Knows-you cards
-    P->>P: analyse(): pace, caps, what moved, paid more, where it went, driver
+    P->>P: analyse(): pace, caps, what moved, paid more, small ones, price creep, where it went, driver
     P-->>U: every card and figure, plus the template note
     N->>A: {} (a language at most)
     A->>D: same reads again (the browser sends no figures)
@@ -463,7 +463,6 @@ flowchart LR
     app["Kharcha app<br/>(built)"]
 
     subgraph planned["Planned"]
-        moreCards["More Analysis cards<br/>small ones, price creep, one big bill"]
         voice["Say it<br/>spoken entry on Add"]
         demo["Demo mode<br/>seeded account, no sign-up<br/>(seed built: lib/demo-seed.ts)"]
         lang["Language picker<br/>one extra language beside English"]
@@ -472,7 +471,6 @@ flowchart LR
     stt["Saaras STT<br/>saaras:v4 (built: Knows you, Ask)"]
     llm2["Sarvam 105B<br/>sarvam-105b (built: Knows you, Ask, Analysis note)"]
 
-    app -.-> moreCards
     app -.-> voice
     app -.-> demo
     app -.-> lang
@@ -480,7 +478,7 @@ flowchart LR
     lang -.-> llm2
 
     classDef todo stroke-dasharray: 5 5,fill:#f6f6f6,color:#555
-    class moreCards,voice,demo,lang todo
+    class voice,demo,lang todo
 ```
 
 The rule for these when they land: every figure comes from SQL, and Sarvam 105B
