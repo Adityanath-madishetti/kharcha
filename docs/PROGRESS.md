@@ -115,6 +115,14 @@ the conversation. Newest day first.
   auto-detect) turns it into text in the note box, where the user checks it
   before Tell Kharcha. Tested live: Telugu, Hindi and English clips each
   detected correctly with numbers as digits, under 0.3 s. `npm run try:stt`.
+  Fixed: Chrome records `audio/webm;codecs=opus` and Saaras rejects a type
+  with a codec suffix (every live voice note failed with 502); `stt.ts` now
+  sends the bare type.
+- **Ask (D33):** "Can I afford ₹3,000 headphones?", typed or spoken, any
+  language. Price by pattern, verdict and figures by arithmetic against left to
+  spend, Sarvam 105B words a 2–3 sentence answer in the question's language
+  (reasoning off, 0.2–0.4 s), every number checked against the facts, Bulbul
+  (`bulbul:v4-flash`) reads it out. `npm run try:ask`. Tests: 180.
 
 ### Next (Dec 26 — discuss each with the builder before building)
 
@@ -131,7 +139,7 @@ the conversation. Newest day first.
 - [x] Price memory: per-item history, overcharge flag
 - [x] Knows you, typed: commitments, goals, caps, context; left to spend subtracts them (Day 3, pulled forward)
 - [x] Knows you by voice (Saaras), Dec 27
-- [ ] Ask (105B + Bulbul)
+- [x] Ask (105B + Bulbul), Dec 27
 - [ ] Optional, builder to decide: per-user daily scan cap
 
 ### Learned

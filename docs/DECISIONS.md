@@ -271,3 +271,29 @@ match means a missed flag, never a wrong one.
 - One shared recorder (`voice-button.tsx`) and one endpoint (`/api/speech`) for
   every voice surface: Knows you now, Say it and Ask next.
 
+### D33 — Ask: arithmetic decides, 105B only words it, numbers are checked
+**Dec 27.**
+- **The price comes from the question by pattern, not the model** (`askAmount`:
+  ₹3,000, 3k, 20 వేలు, 2 हज़ार, 1.5 lakh, Indic digits; ordinals like "the 5th"
+  skipped; the largest figure wins). No price → ask for one.
+- **The verdict is arithmetic** (`askFacts`): left after the purchase below 0 →
+  not this month; per-day allowance after falls below half of now → yes but
+  tight; otherwise yes. "Left" is the same left to spend as home (payments still
+  due and goal set-asides already out).
+- **105B is handed a fact sheet with the verdict already decided** and writes
+  2–3 sentences in the question's language (Saaras's detected language, else the
+  script, else English). **Reasoning off** for this call: with reasoning "low"
+  the hidden thinking used the whole token budget and the reply came back empty;
+  off, answers arrive in 0.2–0.4 s and read well in English, Telugu, Hindi and
+  Tamil. Unlike the note reader (D31), nothing here needs working out.
+- **`checkAnswer` enforces "no invented numbers"**: every number in the reply must
+  be one of the facts (amount, left, left after, shortfall, per day, days left,
+  payment amounts and days, goal amounts). Otherwise, or on any failure, the
+  plain English `plainAnswer` from the same facts is shown.
+- **Bulbul reads the answer** in the question's language with a voice per
+  language from the live roster; separate `/api/speak` call so the text shows
+  first. Odia has no voice: shown, not spoken. Autoplay is tried; the Hear it
+  button always works.
+- The card shows the figures themselves (price, left → after, per day → after,
+  what's already taken out), so the user never has to trust the prose.
+

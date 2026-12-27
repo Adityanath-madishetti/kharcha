@@ -86,7 +86,8 @@ All calls server-side, routed through `lib/sarvam/client.ts`.
 **Translate** (`mayura:v1`) — `client.text.translate()`
 - Powers the "Show in English" toggle. `source_language_code: "auto"` works on
   mayura (not on `sarvam-translate:v1`) and handles code-mixed text. Target `en-IN`.
-- 1,000-char cap per call: batch a receipt's item names joined by newlines.
+- 1,000-char cap per call. Translate **one name per call**: batching names
+  joined by newlines mistranslated them (tested Dec 26, `lib/sarvam/translate.ts`).
 - Store originals and English side by side; never overwrite the original script.
   The English name doubles as the price-memory matching key.
 
@@ -99,6 +100,9 @@ All calls server-side, routed through `lib/sarvam/client.ts`.
 **Sarvam 105B** (`sarvam-105b`) — chat
 - Note the `/v1` prefix: `POST /v1/chat/completions`. Every other endpoint sits at
   the bare base URL.
+- For prose around given figures (Ask), turn reasoning off with
+  `reasoning_effort: null`: with "low" the thinking can use the whole
+  `max_tokens` and `content` comes back empty (D33).
 - **Don't use `response_format: json_schema`.** Tested Dec 26: under a strict schema
   the model skips reasoning and invents data to fill the shape. Describe the JSON
   in the prompt, keep `reasoning_effort: "low"`, parse the first `{...}` of the
