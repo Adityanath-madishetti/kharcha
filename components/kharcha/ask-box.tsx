@@ -14,7 +14,7 @@ import { btn, inr } from "./ui";
 
 const EXAMPLES = ["Can I afford ₹3,000 headphones?", "ఈ నెల 2000 పెట్టి షూస్ కొనచ్చా?", "क्या मैं 5000 का फ़ोन ले सकता हूँ?"];
 
-type Result = { question: string; lang: AnswerLanguage; facts: AskFacts; answer: string };
+type Result = { question: string; lang: AnswerLanguage; facts: AskFacts; answer: string; fromModel: boolean };
 
 const VERDICT = {
   fine: { label: "Yes", cls: "bg-mint text-mint-ink" },
@@ -134,7 +134,9 @@ export function AskBox() {
               )}
             </dl>
           )}
-          <p className="text-[12px] text-faint-ink">Figures from your khata and Knows you. Sarvam 105B wrote the words.</p>
+          <p className="text-[12px] text-faint-ink">
+            Figures from your khata and Knows you.{result.fromModel ? " Sarvam 105B wrote the words." : ""}
+          </p>
         </div>
         <button type="button" onClick={() => { player.current?.pause(); setResult(null); setQuestion(""); }} className={btn.outline}>
           Ask something else

@@ -18,23 +18,26 @@ export function asciiDigits(s: string): string {
 }
 
 const MULTIPLIERS: [RegExp, number][] = [
-  [/^(k|thousand|వేలు|వేల|వెయ్యి|హాజార్|हज़ार|हजार|hazaar|hazar|ஆயிரம்|ಸಾವಿರ|ആയിരം)/i, 1000],
-  [/^(lakh|lakhs|lac|లక్ష|లక్షలు|लाख|லட்சம்|ಲಕ್ಷ|ലക്ഷം)/i, 100000],
+  // Latin words need a word end: "3k" yes, but not Hinglish "2000 ka" or "5 kg".
+  [/^(k\b|thousand|వేలు|వేల|వెయ్యి|हज़ार|हजार|hazaar\b|hazar\b|ஆயிரம்|ಸಾವಿರ|ആയിരം)/i, 1000],
+  [/^(lakhs?\b|lacs?\b|లక్ష|లక్షలు|लाख|லட்சம்|ಲಕ್ಷ|ലക്ഷം)/i, 100000],
 ];
 
 const MONEY_BEFORE = /(₹|rs\.?|inr)\s*$/i;
-const MONEY_AFTER = /^(rupees?|rs\b|₹|రూపాయ|रुपय|रुपए|रुपये|ரூபாய்|ರೂಪಾಯ|രൂപ)/i;
+const MONEY_AFTER = /^(rupees?\b|rs\b|₹|రూపాయ|रुपय|रुपए|रुपये|ரூபாய்|ರೂಪಾಯ|രൂപ)/i;
 
 // The price being asked about. Questions name the thing to buy last ("I have
 // ₹10,000 left, can I buy a ₹500 shirt?"), so: the last figure written as
-// money (₹500, 500 rupees, 3k, 20 వేలు), else the last figure. Ordinals
-// ("the 5th", "5వ తేదీ") and figures over ₹10 crore are ignored. Null when
-// there's no figure.
+// money (₹500, 500 rupees, 3k, 20 వేలు), else the last plain figure, skipping
+// single digits when a bigger one is there ("1500 for 2 shirts" → 1500).
+// Ordinals ("the 5th", "5వ తేదీ") and figures over ₹10 crore are ignored.
+// Null when there's no figure.
 export function askAmount(question: string): number | null {
   const s = asciiDigits(question);
   const re = /(\d[\d,]*(?:\.\d+)?)/g;
   let lastMoney: number | null = null;
   let last: number | null = null;
+  let lastBig: number | null = null; // last plain figure of 10 or more
   for (let m; (m = re.exec(s)); ) {
     const after = s.slice(m.index + m[0].length);
     if (/^(st|nd|rd|th)\b/i.test(after) || /^వ/.test(after)) continue;
@@ -50,9 +53,10 @@ export function askAmount(question: string): number | null {
     }
     if (n <= 0 || n > 1e8) continue;
     last = n;
+    if (n >= 10) lastBig = n;
     if (money) lastMoney = n;
   }
-  const n = lastMoney ?? last;
+  const n = lastMoney ?? lastBig ?? last;
   return n == null ? null : Math.round(n * 100) / 100;
 }
 

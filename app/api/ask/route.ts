@@ -31,6 +31,11 @@ export async function POST(req: Request) {
   }
 
   const [home, k] = await Promise.all([loadHome(), loadKnowledge()]);
+  // Without the payments and goals the answer would be too generous: refuse
+  // rather than say yes on half the picture.
+  if (k.failed) {
+    return NextResponse.json({ error: "Kharcha couldn't load your payments and goals just now. Try again in a moment." }, { status: 503 });
+  }
   const facts = askFacts({
     amount,
     budget: home.budget,
@@ -44,5 +49,6 @@ export async function POST(req: Request) {
   });
   const lang = answerLanguage(question, spoken);
   const { text, fromModel } = await writeAnswer(question, facts, lang);
-  return NextResponse.json({ question, lang, facts, answer: text, fromModel });
+  // The fallback answer is English: say so, so it is read in an English voice.
+  return NextResponse.json({ question, lang: fromModel ? lang : "en-IN", facts, answer: text, fromModel });
 }

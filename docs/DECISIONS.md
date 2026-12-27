@@ -275,7 +275,11 @@ match means a missed flag, never a wrong one.
 **Dec 27.**
 - **The price comes from the question by pattern, not the model** (`askAmount`:
   ₹3,000, 3k, 20 వేలు, 2 हज़ार, 1.5 lakh, Indic digits; ordinals like "the 5th"
-  skipped; the largest figure wins). No price → ask for one.
+  skipped). The **last** figure written as money wins, else the last plain
+  figure of 10 or more: questions name the thing last ("I have ₹10,000 left,
+  can I buy a ₹500 shirt?" → 500), and a claimed balance can't hijack it.
+  Latin multipliers need a word end, so Hinglish "2000 ka" isn't ×1000. No
+  price → ask for one.
 - **The verdict is arithmetic** (`askFacts`): left after the purchase below 0 →
   not this month; per-day allowance after falls below half of now → yes but
   tight; otherwise yes. "Left" is the same left to spend as home (payments still
@@ -289,7 +293,9 @@ match means a missed flag, never a wrong one.
 - **`checkAnswer` enforces "no invented numbers"**: every number in the reply must
   be one of the facts (amount, left, left after, shortfall, per day, days left,
   payment amounts and days, goal amounts). Otherwise, or on any failure, the
-  plain English `plainAnswer` from the same facts is shown.
+  plain English `plainAnswer` from the same facts is shown, read in the English
+  voice, and the card drops "Sarvam 105B wrote the words". If the Knows-you
+  read fails, Ask refuses (503) rather than answer without payments and goals.
 - **Bulbul reads the answer** in the question's language with a voice per
   language from the live roster; separate `/api/speak` call so the text shows
   first. Odia has no voice: shown, not spoken. Autoplay is tried; the Hear it
