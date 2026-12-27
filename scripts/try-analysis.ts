@@ -1,0 +1,41 @@
+// Live check of the Analysis note: builds sample months, runs lib/analysis.ts,
+// and has Sarvam 105B word the note in English and Telugu.
+//   npm run try:analysis
+import { analyse, noteFacts, type AnalysisInput, type AReceipt } from "../lib/analysis";
+import { writeNote } from "../lib/sarvam/analysis";
+
+let n = 0;
+const bill = (date: string, total: number, o: Partial<AReceipt> = {}): AReceipt => ({
+  id: `r${++n}`, date, createdAt: `${date}T10:00:00Z`, total, category: o.category ?? "other",
+  merchant: o.merchant ?? null, source: "manual", fromKnowledge: false, items: o.items ?? [],
+});
+const days = (month: string, count: number, each: number, category: string) =>
+  Array.from({ length: count }, (_, i) => bill(`${month}-${String(i + 1).padStart(2, "0")}`, each, { category }));
+const tom = (date: string, amt: number, shop: string, q = "1 kg") =>
+  bill(date, amt, { merchant: shop, category: "vegetables", items: [{ key: "tomato", name: "Tomato", amount: amt, quantity: q, category: "vegetables" }] });
+
+const scenarios: [string, AnalysisInput][] = [
+  ["runs out (dining up)", { today: "2026-12-20", budget: 20000, committed: 0, setAside: 2000, targets: [],
+    receipts: [...days("2026-11", 20, 150, "dining"), ...days("2026-11", 20, 200, "groceries"), ...days("2026-12", 20, 500, "dining"), ...days("2026-12", 20, 200, "groceries")] }],
+  ["cap passing", { today: "2026-12-14", budget: 60000, committed: 0, setAside: 0, targets: [{ id: "t", label: "Eat out less", category: "dining", amount: 4000 }],
+    receipts: [...days("2026-12", 14, 250, "dining")] }],
+  ["paid more than usual", { today: "2026-12-20", budget: 60000, committed: 0, setAside: 0, targets: [],
+    receipts: [tom("2026-11-02", 36, "Rythu Bazaar"), tom("2026-11-09", 36, "Rythu Bazaar"), tom("2026-11-16", 36, "Rythu Bazaar"),
+      tom("2026-12-03", 116, "Ratnadeep", "2 kg"), tom("2026-12-10", 116, "Ratnadeep", "2 kg"), tom("2026-12-17", 58, "Ratnadeep")] }],
+  ["good month", { today: "2026-12-20", budget: 30000, committed: 0, setAside: 0, targets: [],
+    receipts: [...days("2026-11", 20, 300, "dining"), ...days("2026-12", 20, 280, "dining")] }],
+];
+
+async function main() {
+for (const [name, input] of scenarios) {
+  const f = analyse(input);
+  console.log(`\n=== ${name} — driver: ${f.driver?.kind ?? "none"}`);
+  for (const l of noteFacts(f)) console.log("  fact:", l);
+  for (const lang of ["en-IN", "te-IN"] as const) {
+    const t0 = Date.now();
+    const note = await writeNote(f, lang);
+    console.log(`  [${lang}] ${note.fromModel ? "105B" : note.quiet ? "quiet" : "FALLBACK"} ${Date.now() - t0}ms: ${note.text}`);
+  }
+}
+}
+main();

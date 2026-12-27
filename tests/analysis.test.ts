@@ -1,0 +1,335 @@
+import { describe, expect, it } from "vitest";
+import {
+  analyse,
+  caps,
+  moved,
+  noteFacts,
+  noteNumbers,
+  overpaid,
+  pace,
+  plainNote,
+  quietNote,
+  whereItWent,
+  type AnalysisInput,
+  type AReceipt,
+  type AItem,
+} from "@/lib/analysis";
+
+let n = 0;
+const item = (name: string, amount: number, category: string, quantity: string | null = null): AItem => ({
+  key: name.toLowerCase(),
+  name,
+  amount,
+  quantity,
+  category,
+});
+const bill = (date: string, total: number, opts: Partial<AReceipt> = {}): AReceipt => ({
+  id: `r${++n}`,
+  date,
+  createdAt: `${date}T10:00:00Z`,
+  total,
+  category: opts.category ?? "other",
+  merchant: opts.merchant ?? null,
+  source: opts.source ?? "manual",
+  fromKnowledge: opts.fromKnowledge ?? false,
+  items: opts.items ?? [],
+});
+const base = (over: Partial<AnalysisInput> = {}): AnalysisInput => ({
+  today: "2026-12-20",
+  budget: 30000,
+  committed: 0,
+  setAside: 0,
+  targets: [],
+  receipts: [],
+  ...over,
+});
+// n bills of `each` on consecutive days of a month, starting on day `from`.
+const daily = (month: string, from: number, count: number, each: number, category = "dining") =>
+  Array.from({ length: count }, (_, i) => bill(`${month}-${String(from + i).padStart(2, "0")}`, each, { category }));
+
+describe("pace", () => {
+  it("has no state without a budget", () => {
+    expect(pace(base({ budget: null, receipts: daily("2026-12", 1, 10, 100) })).state).toBe("no_budget");
+  });
+
+  it("is too early before day 7 or with fewer than 5 bills", () => {
+    expect(pace(base({ today: "2026-12-06", receipts: daily("2026-12", 1, 6, 100) })).state).toBe("early");
+    expect(pace(base({ today: "2026-12-20", receipts: daily("2026-12", 1, 4, 100) })).state).toBe("early");
+  });
+
+  it("says over on any day once the money left is below zero", () => {
+    const p = pace(base({ today: "2026-12-03", budget: 1000, receipts: [bill("2026-12-02", 1500)] }));
+    expect(p.state).toBe("over");
+    expect(p.projectedShort).toBe(500);
+  });
+
+  it("is on track when the flexible pace fits what is left", () => {
+    // 20 days × ₹500 = ₹10,000 spent; ₹20,000 left for 12 days at ₹500 = ₹6,000.
+    const p = pace(base({ receipts: daily("2026-12", 1, 20, 500) }));
+    expect(p.state).toBe("on_track");
+    expect(p.left).toBe(20000);
+    expect(p.runOutDay).toBeNull();
+  });
+
+  it("finds the run-out day and the shortfall at the current pace", () => {
+    // Budget 15,000; 20 days × ₹600 = ₹12,000 spent; left ₹3,000; rate ₹600/day.
+    const p = pace(base({ budget: 15000, receipts: daily("2026-12", 1, 20, 600) }));
+    expect(p.state).toBe("runs_out");
+    expect(p.left).toBe(3000);
+    expect(p.runOutDay).toBe(25); // 3,000 covers 5 days from today (20th–24th); out on the 25th
+    // 12 days left (today included, as on Home) × ₹600 = ₹7,200 against ₹3,000 → ₹4,200 short.
+    expect(p.daysLeft).toBe(12);
+    expect(p.projectedShort).toBe(4200);
+    expect(p.left! - p.daysLeft * p.rate!).toBe(-4200); // what a reader can check from the card
+  });
+
+  it("leaves rent, bills and Mark-paid bills out of the pace", () => {
+    const receipts = [
+      ...daily("2026-12", 1, 20, 300),
+      bill("2026-12-05", 9000, { category: "rent", fromKnowledge: true }),
+      bill("2026-12-06", 2000, { category: "bills" }),
+    ];
+    const p = pace(base({ budget: 25000, receipts }));
+    expect(p.spent).toBe(17000);
+    expect(p.flexSpent).toBe(6000);
+    // left 8,000; flexible ₹300/day × 12 = ₹3,600 → on track, though all-spend pace (850/day) would not be.
+    expect(p.state).toBe("on_track");
+  });
+
+  it("puts goal saving at risk only up to the shortfall", () => {
+    const p = pace(base({ budget: 17000, setAside: 2000, receipts: daily("2026-12", 1, 20, 600) }));
+    // left = 17000 − 12000 − 2000 = 3000 → short 4200 → goal at risk min(4200, 2000)
+    expect(p.goalAtRisk).toBe(2000);
+    const q = pace(base({ budget: 17000, setAside: 5000, receipts: daily("2026-12", 1, 20, 400) }));
+    // left = 17000 − 8000 − 5000 = 4000; 12 × 400 = 4800 → short 800 → at risk 800
+    expect(q.state).toBe("runs_out");
+    expect(q.goalAtRisk).toBe(800);
+  });
+
+  it("compares with last month only to the same day, clamped to its length", () => {
+    const receipts = [
+      ...daily("2026-02", 1, 28, 100), // February: 28 days
+      ...daily("2026-03", 1, 10, 100),
+    ];
+    const p = pace(base({ today: "2026-03-31", receipts }));
+    expect(p.lastSameDay).toBe(2800);
+    const q = pace(base({ today: "2026-03-10", receipts }));
+    expect(q.lastSameDay).toBe(1000);
+  });
+
+  it("crosses the year: January compares with December", () => {
+    const receipts = [...daily("2025-12", 1, 10, 200), ...daily("2026-01", 1, 10, 100)];
+    const p = pace(base({ today: "2026-01-10", receipts }));
+    expect(p.lastSameDay).toBe(2000);
+    expect(p.lastDaily).toHaveLength(31);
+  });
+
+  it("builds cumulative day series for the chart", () => {
+    const p = pace(base({ today: "2026-12-04", receipts: [bill("2026-12-01", 100), bill("2026-12-03", 50), bill("2026-12-03", 25)] }));
+    expect(p.daily).toEqual([100, 100, 175, 175]);
+  });
+
+  it("ignores bills dated after today", () => {
+    const p = pace(base({ receipts: [...daily("2026-12", 1, 10, 100), bill("2026-12-25", 5000)] }));
+    expect(p.spent).toBe(1000);
+  });
+});
+
+describe("caps", () => {
+  const targets = [{ id: "t1", label: "Eat out less", category: "dining", amount: 3000 }];
+
+  it("marks a cap already passed", () => {
+    const c = caps(base({ targets, receipts: daily("2026-12", 1, 8, 400) }));
+    expect(c[0]).toMatchObject({ state: "over", spent: 3200, cap: 3000 });
+  });
+
+  it("projects the pass day only from day 10 with 3+ entries", () => {
+    // Day 12, ₹200 × 12 = 2,400 → ₹200/day; ₹600 to go is 3 days counting today (12th–14th).
+    const c = caps(base({ today: "2026-12-12", targets, receipts: daily("2026-12", 1, 12, 200) }));
+    expect(c[0]).toMatchObject({ state: "pace_over", passDay: 14, evenToday: 1161 });
+    const early = caps(base({ today: "2026-12-09", targets, receipts: daily("2026-12", 1, 9, 300) }));
+    expect(early[0].state).toBe("inside");
+  });
+
+  it("never projects lumpy categories", () => {
+    const c = caps(base({ targets: [{ id: "t", label: "Health", category: "health", amount: 3000 }], receipts: daily("2026-12", 1, 12, 200, "health") }));
+    expect(c[0].state).toBe("inside");
+  });
+
+  it("counts item-level categories, not the bill's", () => {
+    const receipts = [bill("2026-12-03", 1000, { category: "groceries", items: [item("Biryani", 800, "dining"), item("Rice", 200, "groceries")] })];
+    expect(caps(base({ targets, receipts }))[0].spent).toBe(800);
+  });
+
+  it("skips targets with an unknown category or no amount", () => {
+    expect(caps(base({ targets: [{ id: "x", label: "?", category: "cars", amount: 100 }, { id: "y", label: "?", category: "dining", amount: 0 }] }))).toEqual([]);
+  });
+});
+
+describe("moved", () => {
+  const last = (count: number, each: number, category = "dining") => daily("2026-11", 1, count, each, category);
+
+  it("needs 10 entries last month", () => {
+    expect(moved(base({ receipts: [...last(9, 100), ...daily("2026-12", 1, 15, 300)] }))).toBeNull();
+  });
+
+  it("finds the category with the biggest same-day rise", () => {
+    const receipts = [...last(20, 100), ...last(20, 50, "transport"), ...daily("2026-12", 1, 20, 300), ...daily("2026-12", 1, 20, 60, "transport")];
+    const m = moved(base({ receipts }));
+    expect(m).toMatchObject({ category: "dining", now: 6000, before: 2000, rise: 4000 });
+  });
+
+  it("stays quiet when nothing rose enough", () => {
+    const receipts = [...last(20, 100), ...daily("2026-12", 1, 20, 105)];
+    expect(moved(base({ receipts }))).toBeNull();
+  });
+
+  it("splits an item's rise into price and quantity when units match", () => {
+    const tom = (d: string, amt: number, q: string) => bill(d, amt, { category: "vegetables", items: [item("Tomato", amt, "vegetables", q)] });
+    const receipts = [
+      ...last(10, 50, "other"),
+      tom("2026-11-02", 40, "1 kg"),
+      tom("2026-11-05", 40, "1 kg"),
+      tom("2026-11-09", 40, "1 kg"),
+      tom("2026-12-02", 120, "2 kg"),
+      tom("2026-12-05", 120, "2 kg"),
+      tom("2026-12-09", 120, "2 kg"),
+    ];
+    const m = moved(base({ today: "2026-12-10", receipts }))!;
+    expect(m.category).toBe("vegetables");
+    const t = m.items[0];
+    expect(t).toMatchObject({ name: "Tomato", now: 360, before: 120, rise: 240 });
+    // price ₹40 → ₹60 per kg over 6 kg = ₹120; quantity 3 → 6 kg at ₹40 = ₹120.
+    expect(t.fromPrice).toBe(120);
+    expect(t.fromQuantity).toBe(120);
+    expect(t.fromPrice! + t.fromQuantity!).toBe(t.rise);
+  });
+
+  it("gives no split when units differ or a quantity is missing", () => {
+    const tom = (d: string, amt: number, q: string | null) => bill(d, amt, { category: "vegetables", items: [item("Tomato", amt, "vegetables", q)] });
+    const receipts = [
+      ...last(10, 50, "other"),
+      tom("2026-11-02", 40, "1 kg"),
+      tom("2026-11-05", 40, "2 pcs"),
+      tom("2026-11-09", 40, "1 kg"),
+      tom("2026-12-02", 120, "2 kg"),
+      tom("2026-12-05", 120, null),
+      tom("2026-12-09", 120, "2 kg"),
+    ];
+    const t = moved(base({ today: "2026-12-10", receipts }))!.items[0];
+    expect(t.fromPrice).toBeNull();
+    expect(t.fromQuantity).toBeNull();
+  });
+
+  it("names no items with fewer than 3 itemised bills in either period", () => {
+    const receipts = [
+      ...last(12, 50, "dining"),
+      ...daily("2026-12", 1, 10, 400, "dining"),
+      bill("2026-12-03", 500, { category: "dining", items: [item("Biryani", 500, "dining")] }),
+    ];
+    expect(moved(base({ today: "2026-12-12", receipts }))!.items).toEqual([]);
+  });
+
+  it("never reports rent or bills as what moved", () => {
+    const receipts = [...last(12, 100, "other"), bill("2026-12-05", 9000, { category: "rent" })];
+    expect(moved(base({ receipts }))).toBeNull();
+  });
+});
+
+describe("overpaid", () => {
+  const veg = (d: string, amt: number, shop: string) => bill(d, amt, { merchant: shop, items: [item("Tomato", amt, "vegetables", "1 kg")] });
+
+  it("adds up what was paid above the usual this month", () => {
+    const receipts = [
+      veg("2026-11-03", 30, "Rythu Bazaar"),
+      veg("2026-11-10", 30, "Rythu Bazaar"),
+      veg("2026-11-17", 30, "Rythu Bazaar"),
+      veg("2026-12-03", 90, "Ratnadeep"),
+      veg("2026-12-10", 90, "Ratnadeep"),
+    ];
+    const o = overpaid(base({ receipts }))!;
+    expect(o.items).toBe(2);
+    expect(o.total).toBe(120); // ₹60 more twice
+    expect(o.top).toMatchObject({ name: "Tomato", paid: 90, usual: 30, per: "/kg", usualShop: "Rythu Bazaar" });
+  });
+
+  it("stays quiet under ₹100", () => {
+    const receipts = [veg("2026-11-03", 30, "A"), veg("2026-11-10", 30, "A"), veg("2026-12-03", 60, "B")];
+    expect(overpaid(base({ receipts }))).toBeNull();
+  });
+
+  it("uses older history but only flags this month's lines", () => {
+    const history = [veg("2026-08-01", 30, "A"), veg("2026-08-09", 30, "A")];
+    const receipts = [veg("2026-11-03", 200, "B"), veg("2026-12-03", 200, "B")];
+    const o = overpaid(base({ receipts, history }))!;
+    // Nov's line is flagged too, but only December's counts.
+    expect(o.items).toBe(1);
+    expect(o.total).toBe(170);
+  });
+
+  it("never flags a first purchase", () => {
+    expect(overpaid(base({ receipts: [veg("2026-12-03", 900, "B")] }))).toBeNull();
+  });
+});
+
+describe("whereItWent", () => {
+  it("gives each category with last month's same-day figure", () => {
+    const receipts = [bill("2026-11-05", 500, { category: "dining" }), bill("2026-11-25", 900, { category: "dining" }), bill("2026-12-05", 700, { category: "dining" })];
+    expect(whereItWent(base({ receipts }))).toEqual([expect.objectContaining({ key: "dining", amount: 700, lastSameDay: 500 })]);
+  });
+});
+
+describe("analyse and the note", () => {
+  it("picks no driver on a good month and gives a quiet line, never criticism", () => {
+    const receipts = [...daily("2026-11", 1, 20, 300), ...daily("2026-12", 1, 20, 250)];
+    const f = analyse(base({ receipts, targets: [{ id: "t", label: "Dining", category: "dining", amount: 9000 }] }));
+    expect(f.driver).toBeNull();
+    expect(noteFacts(f)).toEqual([]);
+    expect(plainNote(f)).toBe(quietNote(f));
+    expect(plainNote(f)).toMatch(/^On track/);
+  });
+
+  it("puts budget trouble first, even when another finding is bigger", () => {
+    // Pace short ₹4,200; dining cap over by ₹9,000 → the pace still leads.
+    const f = analyse(base({ budget: 15000, receipts: daily("2026-12", 1, 20, 600), targets: [{ id: "t", label: "Dining", category: "dining", amount: 3000 }] }));
+    expect(f.driver).toMatchObject({ kind: "runs_out", amount: 4200 });
+  });
+
+  it("otherwise picks the finding with the most rupees at stake", () => {
+    // On track; dining over its cap by ₹9,000 and up ₹10,000 on last month → the rise wins.
+    const receipts = [...daily("2026-11", 1, 20, 100), ...daily("2026-12", 1, 20, 600)];
+    const f = analyse(base({ budget: 60000, receipts, targets: [{ id: "t", label: "Dining", category: "dining", amount: 3000 }] }));
+    expect(f.pace.state).toBe("on_track");
+    expect(f.driver).toMatchObject({ kind: "moved", amount: 10000 });
+    const g = analyse(base({ budget: 60000, receipts, targets: [{ id: "t", label: "Dining", category: "dining", amount: 1000 }] }));
+    expect(g.driver).toMatchObject({ kind: "cap", amount: 11000 });
+  });
+
+  it("every figure in the fallback note is one the note may use", () => {
+    const receipts = [...daily("2026-11", 1, 20, 100), ...daily("2026-12", 1, 20, 600)];
+    const f = analyse(base({ budget: 17000, setAside: 2000, receipts }));
+    expect(f.driver?.kind).toBe("runs_out");
+    const allowed = noteNumbers(noteFacts(f));
+    const used = (plainNote(f).replace(/,/g, "").match(/\d+/g) ?? []).map(Number);
+    expect(used.length).toBeGreaterThan(0);
+    for (const x of used) expect(allowed.has(x)).toBe(true);
+  });
+
+  it("names months in the note's facts, never 'last month' alone", () => {
+    const receipts = [...daily("2026-11", 1, 20, 100), ...daily("2026-12", 1, 20, 600)];
+    const lines = noteFacts(analyse(base({ budget: 17000, receipts })));
+    expect(lines.join(" ")).toMatch(/in December, against ₹2,000 in November up to the same date/);
+  });
+
+  it("counts bills, scans and bills without items", () => {
+    const f = analyse(base({ receipts: [bill("2026-12-01", 10, { source: "photo", items: [item("A", 10, "other")] }), bill("2026-12-02", 20)] }));
+    expect(f.counts).toEqual({ bills: 2, scanned: 1, withoutItems: 1, lastMonth: 0, repeatItems: 0 });
+  });
+
+  it("an empty account has nothing to say", () => {
+    const f = analyse(base());
+    expect(f.driver).toBeNull();
+    expect(f.where).toEqual([]);
+    expect(quietNote(f)).toBe("Nothing logged this month yet.");
+  });
+});
