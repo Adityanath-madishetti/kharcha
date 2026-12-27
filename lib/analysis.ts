@@ -13,7 +13,7 @@
 //   says it's too early; it never guesses from one or two bills.
 
 import { spendByCategory, categoryLabel, isCategory, type CategoryKey } from "./categories";
-import { parseQuantity, priceFlag, type Purchase } from "./pricing";
+import { median, parseQuantity, priceFlag, type Purchase } from "./pricing";
 import { leftToSpend } from "./budget";
 import { monthName } from "./dates";
 
@@ -46,6 +46,8 @@ export type AnalysisInput = {
   targets: ATarget[];
   receipts: AReceipt[]; // this month and last month, at least
   history?: AReceipt[]; // older bills, for price memory only
+  goalLabel?: string | null; // the goal the set-aside is for, when there is one
+  closed?: boolean; // a finished month (today = its last day): no forecast
 };
 
 // ---------- the month ----------
@@ -81,7 +83,7 @@ export const PACE_MIN_DAY = 7;
 export const PACE_MIN_ENTRIES = 5;
 
 export type Pace = {
-  state: "no_budget" | "early" | "on_track" | "runs_out" | "over";
+  state: "no_budget" | "early" | "on_track" | "runs_out" | "over" | "closed";
   day: number;
   daysInMonth: number;
   daysLeft: number;
@@ -139,6 +141,8 @@ export function pace(input: AnalysisInput): Pace {
     lastDaily: cumulative(lastMonthAll, m.prevStart, m.prevDays),
   };
   if (input.budget == null || left == null) return { ...base, state: "no_budget" };
+  // A finished month: how it ended, no forecast.
+  if (input.closed) return { ...base, state: "closed", projectedShort: left < 0 ? round2(-left) : null };
   if (left < 0) return { ...base, state: "over", projectedShort: round2(-left) };
   if (m.day < PACE_MIN_DAY || thisMonth.length < PACE_MIN_ENTRIES) return { ...base, state: "early" };
 
@@ -186,7 +190,7 @@ export function caps(input: AnalysisInput): CapStatus[] {
       const evenToday = Math.round((t.amount * m.day) / m.daysInMonth);
       const base = { id: t.id, label: t.label, category: t.category, categoryLabel: categoryLabel(t.category), cap: t.amount, spent, evenToday, passDay: null };
       if (spent > t.amount) return { ...base, state: "over" as const };
-      const canProject = m.day >= CAP_MIN_DAY && !UNPACED.has(t.category) && entriesIn(t.category) >= CAP_MIN_ENTRIES && spent > 0;
+      const canProject = !input.closed && m.day >= CAP_MIN_DAY && !UNPACED.has(t.category) && entriesIn(t.category) >= CAP_MIN_ENTRIES && spent > 0;
       if (canProject) {
         // Same rule as pace: today counts as a spending day.
         const rate = spent / m.day;
@@ -307,6 +311,7 @@ export type Overpaid = {
   total: number; // rupees more than usual this month, across items
   items: number; // how many lines
   top: { name: string; shop: string | null; paid: number; usual: number; per: string; extra: number; usualShop: string | null };
+  others: string[]; // other items that cost more than usual, up to 4
 };
 
 export function overpaid(input: AnalysisInput): Overpaid | null {
@@ -321,6 +326,7 @@ export function overpaid(input: AnalysisInput): Overpaid | null {
   let total = 0;
   let count = 0;
   let top: Overpaid["top"] | null = null;
+  const flagged = new Map<string, string>(); // key → name
   for (const line of lines) {
     if (line.date < m.start || line.date > input.today) continue;
     const history = lines.filter((h) => h.key === line.key && h.receiptId !== line.receiptId && before(h, line));
@@ -328,10 +334,135 @@ export function overpaid(input: AnalysisInput): Overpaid | null {
     if (!flag) continue;
     total += flag.extra;
     count++;
+    flagged.set(line.key, line.name);
     if (!top || flag.extra > top.extra) top = { name: line.name, shop: line.shop, paid: flag.paid, usual: flag.usual, per: flag.per, extra: flag.extra, usualShop: flag.usualShop };
   }
   if (!top || total < OVERPAID_MIN_TOTAL) return null;
-  return { total: Math.round(total), items: count, top };
+  const topName = top.name;
+  const others = [...flagged.values()].filter((n) => n.toLowerCase() !== topName.toLowerCase()).slice(0, 4);
+  return { total: Math.round(total), items: count, top, others };
+}
+
+// ---------- the small ones ----------
+//
+// A small spend that repeats: chai, a snack, a fee. Lines of at most ₹150,
+// 4 or more times this month, in habit categories (dining, entertainment,
+// shopping, other), not needs like groceries, vegetables or transport. Bills
+// with no items (a spoken
+// "chai 20") are grouped by shop name instead. The biggest total wins.
+
+export const SMALL_MAX = 150;
+export const SMALL_MIN_COUNT = 4;
+export const SMALL_MIN_TOTAL = 150;
+const HABIT = new Set<string>(["dining", "entertainment", "shopping", "other"]);
+
+export type SmallOnes = {
+  name: string;
+  count: number;
+  usual: number; // the median price
+  same: boolean; // every one cost the same, so count × usual is exactly the total
+  total: number;
+  goalPct: number | null; // the total as a share of this month's goal saving
+  goalLabel: string | null;
+};
+
+export function smallOnes(input: AnalysisInput): SmallOnes | null {
+  const m = monthOf(input.today);
+  const now = input.receipts.filter((r) => r.date >= m.start && r.date <= input.today && flexible(r));
+  const groups = new Map<string, { name: string; amounts: number[] }>();
+  const add = (k: string, name: string, amt: number) => {
+    const g = groups.get(k) ?? { name, amounts: [] };
+    g.amounts.push(amt);
+    groups.set(k, g);
+  };
+  for (const r of now) {
+    if (r.items.length) {
+      for (const i of r.items) {
+        const amt = Number(i.amount) || 0;
+        if (i.key && amt > 0 && amt <= SMALL_MAX && HABIT.has(i.category ?? "")) add(`i:${i.key}`, i.name, amt);
+      }
+    } else if (r.merchant && r.total > 0 && r.total <= SMALL_MAX && HABIT.has(r.category ?? "")) {
+      add(`m:${r.merchant.toLowerCase().replace(/\s+/g, " ").trim()}`, r.merchant, r.total);
+    }
+  }
+  let best: SmallOnes | null = null;
+  for (const g of groups.values()) {
+    if (g.amounts.length < SMALL_MIN_COUNT) continue;
+    const total = round2(g.amounts.reduce((s, a) => s + a, 0));
+    if (total < SMALL_MIN_TOTAL || (best && total <= best.total)) continue;
+    best = {
+      name: g.name,
+      count: g.amounts.length,
+      usual: round2(median(g.amounts)),
+      same: g.amounts.every((a) => a === g.amounts[0]),
+      total,
+      goalPct: input.setAside > 0 ? Math.round((total / input.setAside) * 100) : null,
+      goalLabel: input.setAside > 0 ? (input.goalLabel ?? null) : null,
+    };
+  }
+  return best;
+}
+
+// ---------- price creep ----------
+//
+// An item whose price per unit has risen over time: at least 3 purchases over
+// at least 45 days, in one unit, bought this month or last, with the latest
+// month's median at least 15% above the first month's. Per month, the median,
+// so one odd bill doesn't make a trend.
+
+export const CREEP_MIN_BUYS = 3;
+export const CREEP_MIN_DAYS = 45;
+export const CREEP_MIN_RISE = 0.15;
+
+export type Creep = {
+  name: string;
+  per: string;
+  first: { month: string; price: number }; // month = YYYY-MM-01
+  latest: { month: string; price: number };
+  pct: number; // whole percent
+  series: { month: string; price: number }[]; // up to the last 4 months bought
+};
+
+const PER_UNIT: Record<string, string> = { kg: "/kg", l: "/L", pc: " each", pkt: " a packet", n: " each" };
+
+export function priceCreep(input: AnalysisInput): Creep | null {
+  const m = monthOf(input.today);
+  type P = { name: string; price: number; date: string };
+  const byKey = new Map<string, P[]>();
+  for (const r of [...input.receipts, ...(input.history ?? [])]) {
+    if (r.date > input.today) continue;
+    for (const i of r.items) {
+      const q = parseQuantity(i.quantity);
+      const amt = Number(i.amount) || 0;
+      if (!i.key || !q || amt <= 0) continue;
+      const k = `${i.key}|${q.unit}`;
+      byKey.set(k, [...(byKey.get(k) ?? []), { name: i.name, price: amt / q.value, date: r.date }]);
+    }
+  }
+  const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+  let best: Creep | null = null;
+  for (const [k, ps] of byKey) {
+    if (ps.length < CREEP_MIN_BUYS) continue;
+    ps.sort((a, b) => a.date.localeCompare(b.date));
+    const firstDate = ps[0].date;
+    const lastDate = ps[ps.length - 1].date;
+    if (days(firstDate, lastDate) < CREEP_MIN_DAYS || lastDate < m.prevStart) continue;
+    const months = new Map<string, number[]>();
+    for (const p of ps) {
+      const mk = `${p.date.slice(0, 7)}-01`;
+      months.set(mk, [...(months.get(mk) ?? []), p.price]);
+    }
+    const series = [...months.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, xs]) => ({ month, price: round2(median(xs)) }));
+    if (series.length < 2) continue;
+    const first = series[0];
+    const latest = series[series.length - 1];
+    const rise = latest.price / first.price - 1;
+    if (rise < CREEP_MIN_RISE) continue;
+    const pct = Math.round(rise * 100);
+    if (best && pct <= best.pct) continue;
+    best = { name: ps[ps.length - 1].name, per: PER_UNIT[k.split("|")[1]] ?? "", first, latest, pct, series: series.slice(-4) };
+  }
+  return best;
 }
 
 // ---------- where it went ----------
@@ -361,7 +492,10 @@ export type Findings = {
   caps: CapStatus[];
   moved: Moved | null;
   overpaid: Overpaid | null;
+  small: SmallOnes | null;
+  creep: Creep | null;
   where: Where[];
+  closed: boolean; // a finished month
   counts: {
     bills: number;
     scanned: number;
@@ -391,7 +525,7 @@ export function analyse(input: AnalysisInput): Findings {
   if (op) candidates.push({ kind: "overpaid", amount: op.total });
   if (mv) candidates.push({ kind: "moved", amount: mv.rise });
   const budgetTrouble: Driver | null =
-    p.state === "over" && p.projectedShort
+    (p.state === "over" || p.state === "closed") && p.projectedShort
       ? { kind: "over_budget", amount: p.projectedShort }
       : p.state === "runs_out" && p.projectedShort
         ? { kind: "runs_out", amount: p.projectedShort }
@@ -404,7 +538,10 @@ export function analyse(input: AnalysisInput): Findings {
     caps: c,
     moved: mv,
     overpaid: op,
+    small: smallOnes(input),
+    creep: priceCreep(input),
     where: whereItWent(input),
+    closed: !!input.closed,
     counts: {
       bills: thisMonth.length,
       scanned: thisMonth.filter((r) => r.source === "photo").length,
@@ -438,10 +575,10 @@ export function noteFacts(f: Findings): string[] {
   const lines: string[] = [];
   const p = f.pace;
   if (d.kind === "over_budget") {
-    lines.push(`you have already spent ${inr(p.projectedShort!)} more than you can spend this month`);
+    lines.push(f.closed ? `${monthName(f.month.start)} ended ${inr(p.projectedShort!)} over what you could spend` : `you have already spent ${inr(p.projectedShort!)} more than you can spend this month`);
     if (f.moved) lines.push(movedLine(f.moved, f));
   } else if (d.kind === "runs_out") {
-    lines.push(`at the pace of your day-to-day spending so far, the money left runs out around the ${ordinal(p.runOutDay!)}`);
+    lines.push(`the money you have left runs out around the ${ordinal(p.runOutDay!)}, at your day-to-day spending pace so far`);
     lines.push(`by the end of the month you would be about ${inr(p.projectedShort!)} short`);
     if (p.goalAtRisk) lines.push(p.goalAtRisk >= p.projectedShort! ? "all of that would come out of this month's goal saving" : `${inr(p.goalAtRisk)} of that would come out of this month's goal saving`);
     if (f.moved) lines.push(movedLine(f.moved, f));
@@ -467,7 +604,7 @@ export function noteFacts(f: Findings): string[] {
 
 function movedLine(m: Moved, f: Findings) {
   // Month names, not "last month": a translation turned that into "last year".
-  return `${m.categoryLabel}: ${inr(m.now)} so far in ${monthName(f.month.start)}, against ${inr(m.before)} in ${monthName(f.month.prevStart)} up to the same date`;
+  return `${m.categoryLabel}: ${inr(m.now)} ${f.closed ? "in" : "so far in"} ${monthName(f.month.start)}, against ${inr(m.before)} in ${monthName(f.month.prevStart)}${f.closed ? "" : " up to the same date"}`;
 }
 function itemLine(it: ItemMove) {
   let s = `${it.name}: ${inr(it.now)} against ${inr(it.before)}`;
@@ -492,10 +629,14 @@ export function plainNote(f: Findings): string {
   const d = f.driver;
   if (!d) return quietNote(f);
   const p = f.pace;
-  const why = f.moved ? ` ${f.moved.categoryLabel} is up the most: ${inr(f.moved.now)} against ${inr(f.moved.before)} by this day last month.` : "";
+  const why = f.moved
+    ? ` ${f.moved.categoryLabel} is up the most: ${inr(f.moved.now)} against ${inr(f.moved.before)} ${f.closed ? `in ${monthName(f.month.prevStart)}` : "by this day last month"}.`
+    : "";
   switch (d.kind) {
     case "over_budget":
-      return `You've spent ${inr(p.projectedShort!)} more than you can this month.${why}`;
+      return f.closed
+        ? `${monthName(f.month.start)} ended ${inr(p.projectedShort!)} over what you could spend.${why}`
+        : `You've spent ${inr(p.projectedShort!)} more than you can this month.${why}`;
     case "runs_out":
       return `At this pace your money runs out around the ${ordinal(p.runOutDay!)}, about ${inr(p.projectedShort!)} short of the month.${
         p.goalAtRisk ? (p.goalAtRisk >= p.projectedShort! ? " All of it would come out of your goal saving." : ` ${inr(p.goalAtRisk)} of that would come out of your goal saving.`) : ""
@@ -514,7 +655,7 @@ export function plainNote(f: Findings): string {
     case "moved": {
       const m = f.moved!;
       const top = m.items[0];
-      return `${m.categoryLabel} is up: ${inr(m.now)} against ${inr(m.before)} by this day last month.${top ? ` Mostly ${top.name}.` : ""}`;
+      return `${m.categoryLabel} is up: ${inr(m.now)} against ${inr(m.before)} ${f.closed ? `in ${monthName(f.month.prevStart)}` : "by this day last month"}.${top ? ` Mostly ${top.name}.` : ""}`;
     }
   }
 }
@@ -522,7 +663,8 @@ export function plainNote(f: Findings): string {
 // One calm line for a month with nothing to flag. Never criticism.
 export function quietNote(f: Findings): string {
   const p = f.pace;
-  if (p.state === "no_budget") return "Set this month's budget on Home to see your pace.";
+  if (p.state === "no_budget") return f.closed ? "There was no budget set for this month." : "Set this month's budget on Home to see your pace.";
+  if (p.state === "closed") return "The month ended inside what you could spend, and nothing stands out.";
   if (p.state === "early") return p.entries === 0 ? "Nothing logged this month yet." : "Too early in the month to read a pace. Keep logging.";
   return "On track: at this pace the month ends with money left, and nothing stands out.";
 }

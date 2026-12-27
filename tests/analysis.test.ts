@@ -8,7 +8,9 @@ import {
   overpaid,
   pace,
   plainNote,
+  priceCreep,
   quietNote,
+  smallOnes,
   whereItWent,
   type AnalysisInput,
   type AReceipt,
@@ -331,5 +333,95 @@ describe("analyse and the note", () => {
     expect(f.driver).toBeNull();
     expect(f.where).toEqual([]);
     expect(quietNote(f)).toBe("Nothing logged this month yet.");
+  });
+});
+
+describe("smallOnes", () => {
+  const chai = (d: string, amt = 20) => bill(d, amt, { category: "dining", items: [item("Chai", amt, "dining", "1")] });
+
+  it("adds up a small habit and compares it with goal saving", () => {
+    const s = smallOnes(base({ setAside: 4000, goalLabel: "Goa trip", receipts: [chai("2026-12-01"), chai("2026-12-02"), chai("2026-12-03"), chai("2026-12-04"), chai("2026-12-05")] }));
+    const t = smallOnes(base({ setAside: 4000, goalLabel: "Goa trip", receipts: Array.from({ length: 20 }, (_, i) => chai(`2026-12-${String(i + 1).padStart(2, "0")}`)) }))!;
+    expect(t).toMatchObject({ name: "Chai", count: 20, usual: 20, same: true, total: 400, goalPct: 10, goalLabel: "Goa trip" });
+    expect(s).toBeNull(); // 5 × ₹20 = ₹100, under the ₹150 floor
+  });
+
+  it("needs 4 times and ₹150 in all", () => {
+    const three = [chai("2026-12-01", 60), chai("2026-12-02", 60), chai("2026-12-03", 60)];
+    expect(smallOnes(base({ receipts: three }))).toBeNull();
+    const cheap = [1, 2, 3, 4].map((d) => chai(`2026-12-0${d}`, 10));
+    expect(smallOnes(base({ receipts: cheap }))).toBeNull();
+    const ok = [1, 2, 3, 4].map((d) => chai(`2026-12-0${d}`, 40));
+    expect(smallOnes(base({ setAside: 4000, goalLabel: "Goa", receipts: ok }))).toMatchObject({ count: 4, total: 160, goalPct: 4, goalLabel: "Goa" });
+  });
+
+  it("leaves needs and bigger spends out", () => {
+    const veg = [1, 2, 3, 4, 5].map((d) => bill(`2026-12-0${d}`, 60, { items: [item("Tomato", 60, "vegetables", "1 kg")] }));
+    const meals = [1, 2, 3, 4].map((d) => bill(`2026-12-0${d}`, 280, { items: [item("Biryani", 280, "dining", "1")] }));
+    expect(smallOnes(base({ receipts: [...veg, ...meals] }))).toBeNull();
+  });
+
+  it("groups item-less bills by shop, and says when prices varied", () => {
+    const snacks = [30, 40, 50, 40].map((a, i) => bill(`2026-12-0${i + 1}`, a, { category: "dining", merchant: "Bakery" }));
+    expect(smallOnes(base({ receipts: snacks }))).toMatchObject({ name: "Bakery", count: 4, usual: 40, same: false, total: 160, goalPct: null });
+  });
+});
+
+describe("priceCreep", () => {
+  const oil = (d: string, amt: number) => bill(d, amt, { items: [item("Sunflower oil", amt, "groceries", "1 L")] });
+
+  it("finds a price that rose month on month", () => {
+    const c = priceCreep(base({ receipts: [oil("2026-11-01", 156), oil("2026-12-01", 168)], history: [oil("2026-10-01", 145)] }))!;
+    expect(c).toMatchObject({ name: "Sunflower oil", per: "/L", first: { month: "2026-10-01", price: 145 }, latest: { month: "2026-12-01", price: 168 }, pct: 16 });
+    expect(c.series.map((x) => x.price)).toEqual([145, 156, 168]);
+  });
+
+  it("needs 3 buys over 45 days and a 15% rise", () => {
+    expect(priceCreep(base({ receipts: [oil("2026-11-20", 145), oil("2026-12-01", 150), oil("2026-12-10", 200)] }))).toBeNull(); // 20 days
+    expect(priceCreep(base({ receipts: [oil("2026-10-01", 145), oil("2026-12-01", 168)] }))).toBeNull(); // 2 buys
+    expect(priceCreep(base({ receipts: [oil("2026-10-01", 145), oil("2026-11-01", 150), oil("2026-12-01", 160)] }))).toBeNull(); // +10%
+  });
+
+  it("uses each month's median, so one odd bill isn't a trend", () => {
+    const rs = [oil("2026-10-01", 145), oil("2026-12-01", 146), oil("2026-12-05", 147), oil("2026-12-09", 210)];
+    expect(priceCreep(base({ receipts: rs }))).toBeNull();
+  });
+
+  it("compares per unit and ignores items not bought lately", () => {
+    const half = bill("2026-12-01", 90, { items: [item("Sunflower oil", 90, "groceries", "500 ml")] }); // ₹180/L
+    expect(priceCreep(base({ receipts: [oil("2026-09-01", 145), oil("2026-10-01", 150), half] }))?.latest.price).toBe(180);
+    expect(priceCreep(base({ receipts: [oil("2026-07-01", 100), oil("2026-08-01", 120), oil("2026-09-01", 150)] }))).toBeNull();
+  });
+});
+
+describe("a finished month", () => {
+  it("has no forecast and says how it ended", () => {
+    const receipts = [...daily("2026-11", 1, 30, 600)];
+    const f = analyse(base({ today: "2026-11-30", budget: 17000, closed: true, receipts, targets: [{ id: "t", label: "Dining", category: "dining", amount: 20000 }] }));
+    expect(f.pace.state).toBe("closed");
+    expect(f.pace.projectedShort).toBe(1000);
+    expect(f.caps[0].state).toBe("inside");
+    expect(f.driver).toMatchObject({ kind: "over_budget", amount: 1000 });
+    expect(plainNote(f)).toMatch(/^November ended ₹1,000 over/);
+  });
+
+  it("is quiet when it ended inside", () => {
+    const f = analyse(base({ today: "2026-11-30", budget: 30000, closed: true, receipts: daily("2026-11", 1, 30, 600) }));
+    expect(f.driver).toBeNull();
+    expect(quietNote(f)).toMatch(/^The month ended inside/);
+  });
+});
+
+describe("overpaid others", () => {
+  it("lists the other items that cost more", () => {
+    const line = (d: string, name: string, amt: number, shop: string) => bill(d, amt, { merchant: shop, items: [item(name, amt, "vegetables", "1 kg")] });
+    const receipts = [
+      line("2026-11-02", "Tomato", 30, "A"), line("2026-11-09", "Tomato", 30, "A"),
+      line("2026-11-02", "Onion", 30, "A"), line("2026-11-09", "Onion", 30, "A"),
+      line("2026-12-03", "Tomato", 120, "B"), line("2026-12-03", "Onion", 60, "B"),
+    ];
+    const o = overpaid(base({ receipts }))!;
+    expect(o.top.name).toBe("Tomato");
+    expect(o.others).toEqual(["Onion"]);
   });
 });

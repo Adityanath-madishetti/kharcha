@@ -13,7 +13,7 @@ function findings(today: string) {
     items: x.items.map((i) => ({ key: i.normalized_name, name: i.description_en, amount: i.amount, quantity: i.quantity, category: i.category })),
   }));
   const targets = s.knowledge.filter((x) => x.kind === "target").map((x) => ({ id: x.id, label: x.label, category: x.category!, amount: x.amount! }));
-  return analyse({ today, budget: DEMO_BUDGET, committed: k.committed, setAside: k.setAside, targets, receipts });
+  return analyse({ today, budget: DEMO_BUDGET, committed: k.committed, setAside: k.setAside, goalLabel: "Goa trip", targets, receipts });
 }
 
 describe("demo seed", () => {
@@ -30,6 +30,8 @@ describe("demo seed", () => {
     expect(f.moved?.items[0].fromQuantity).toBeGreaterThan(0);
     expect(f.overpaid?.top).toMatchObject({ name: "Tomato", usualShop: "Rythu Bazaar" });
     expect(f.driver?.kind).toBe("runs_out");
+    expect(f.small).toMatchObject({ name: "Chai", usual: 20, same: true, goalLabel: "Goa trip" });
+    expect(f.creep).toMatchObject({ name: "Sunflower oil", per: "/L", pct: 16 });
   });
 
   it("stays honest early in the month", () => {

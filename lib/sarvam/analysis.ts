@@ -16,12 +16,14 @@ const YEAR = /\byears?\b|ఏడాది|సంవత్సర|साल|वर�
 
 export type Note = { text: string; fromModel: boolean; quiet: boolean };
 
-function systemPrompt(lang: AnswerLanguage, tip: string | null) {
+function systemPrompt(lang: AnswerLanguage, tip: string | null, closed: boolean) {
   return `You are Kharcha, a calm money companion for someone in India. Below is one finding about their spending this month, worked out from their own bills. Tell them about it.
 
 Rules:
 - Write in ${LANGUAGE_LABEL[lang]}${lang === "en-IN" ? "" : `, in ${LANGUAGE_LABEL[lang]} script, the way people speak it day to day (common English words like Swiggy or EMI are fine)`}.
-- 2 or 3 short sentences, under 45 words.
+- 2 or 3 short sentences, under 45 words. With only one or two facts, one or two sentences are enough. Never add a sentence that only restates or comments on the facts.${
+    closed ? "\n- This month is over. Write in the past tense, and never say \"this month\"." : ""
+  }
 - Lead with the main point. If the facts name a category or item behind it, mention it plainly.
 - Months are named in the facts; keep them as months. Nothing here is about last year.
 - Use only the figures in the facts, written exactly as given, with ₹ and digits. Never calculate, add, round or invent any number, date or percentage.
@@ -53,7 +55,7 @@ export async function writeNote(f: Findings, lang: AnswerLanguage = "en-IN"): Pr
         temperature: 0.3,
         max_tokens: 300,
         messages: [
-          { role: "system", content: systemPrompt(lang, tipFor(f)) },
+          { role: "system", content: systemPrompt(lang, tipFor(f), f.closed) },
           { role: "user", content: `Facts:\n${facts.map((l) => `- ${l}`).join("\n")}` },
         ],
       },

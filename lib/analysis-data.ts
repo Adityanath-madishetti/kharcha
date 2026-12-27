@@ -36,15 +36,26 @@ const toItem = (i: ItemRow): AItem => ({
   category: i.category,
 });
 
+function lastDayBefore(start: string) {
+  const d = new Date(`${start}T00:00:00Z`);
+  d.setUTCDate(0);
+  return d.toISOString().slice(0, 10);
+}
+
 function prevMonthStart(start: string) {
   const [y, m] = start.split("-").map(Number);
   return m === 1 ? `${y - 1}-12-01` : `${y}-${String(m - 1).padStart(2, "0")}-01`;
 }
 
-export type AnalysisLoad = { findings: Findings; failed: boolean };
+export type AnalysisLoad = { findings: Findings; failed: boolean; view: AnalysisView };
+export type AnalysisView = "this" | "last";
 
-export async function loadAnalysis(today = todayIST()): Promise<AnalysisLoad> {
+// "last" shows last month as finished: analysed as of its last day, with no
+// forecast, and nothing counted as still to pay (that money is in its bills
+// or it isn't).
+export async function loadAnalysis(view: AnalysisView = "this", now = todayIST()): Promise<AnalysisLoad> {
   const supabase = await supabaseServer();
+  const today = view === "last" ? lastDayBefore(monthBounds(now).start) : now;
   const m = monthBounds(today);
   const from = prevMonthStart(m.start);
 
@@ -114,13 +125,18 @@ export async function loadAnalysis(today = todayIST()): Promise<AnalysisLoad> {
   const input: AnalysisInput = {
     today,
     budget: budgetRes.data ? Number(budgetRes.data.amount) : null,
-    committed: k.committed,
+    committed: view === "last" ? 0 : k.committed,
     setAside: k.setAside,
+    goalLabel: (() => {
+      const counting = k.goals.filter((g) => g.counts && g.perMonth);
+      return counting.length === 1 ? counting[0].label : null;
+    })(),
+    closed: view === "last",
     targets: k.rows
       .filter((r) => r.kind === "target" && r.amount != null && r.category)
       .map((r) => ({ id: r.id, label: r.label ?? r.raw_text, category: r.category!, amount: Number(r.amount) })),
     receipts,
     history: [...byReceipt.values()],
   };
-  return { findings: analyse(input), failed };
+  return { findings: analyse(input), failed, view };
 }
