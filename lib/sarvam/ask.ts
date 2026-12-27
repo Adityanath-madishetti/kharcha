@@ -26,11 +26,13 @@ function factSheet(f: AskFacts): string {
     f.leftAfter! >= 0 ? `- money left after buying it: ${inr(f.leftAfter!)}` : `- how much short you would be: ${inr(f.short!)}`,
     `- days left in the month: ${f.daysLeft}`,
   ];
-  if (f.perDay != null) lines.push(`- safe to spend per day now: ${inr(f.perDay)}`);
+  // The per-day figure before buying only matters when the drop is the point.
+  if (f.verdict === "tight" && f.perDay != null) lines.push(`- safe to spend per day before buying it: ${inr(f.perDay)}`);
   if (f.perDayAfter != null) lines.push(`- safe to spend per day after buying it: ${inr(f.perDayAfter)}`);
   for (const u of f.upcoming) lines.push(`- a payment due this month, already kept aside: ${u.label} ${inr(u.amount)}${u.date ? `, on the ${Number(u.date.slice(8, 10))}` : ""}`);
   for (const g of f.goals) lines.push(`- this month's saving for a goal, already kept aside: ${g.label} ${inr(g.perMonth)}`);
   for (const n of f.notes) lines.push(`- something you told Kharcha: "${n}"`);
+  if (!f.upcoming.length && !f.goals.length && !f.notes.length) lines.push("- no payments, goals or notes are recorded: mention none");
   return lines.join("\n");
 }
 
