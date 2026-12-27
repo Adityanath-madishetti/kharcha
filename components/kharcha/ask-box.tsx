@@ -2,19 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { MessageCircleQuestion, Pause, Volume2 } from "lucide-react";
+import { MessageCircleQuestion, Pause, Pencil, Volume2 } from "lucide-react";
 import type { AnswerLanguage, AskFacts } from "@/lib/ask";
 import { MAX_QUESTION } from "@/lib/ask";
+import type { Price } from "@/lib/price";
+import { parseRupees } from "@/lib/budget";
 import { VoiceButton } from "./voice-button";
 import { btn, inr } from "./ui";
 
 // Ask before you buy: type or say the question → /api/ask works out the
 // figures and Sarvam 105B words the answer in the question's language →
 // /api/speak reads it out with Bulbul. Nothing is saved.
+// The price is always visible and one tap from being corrected; when Kharcha
+// read it from words, or its two readers disagreed, the card says so (D34).
 
 const EXAMPLES = ["Can I afford ₹3,000 headphones?", "ఈ నెల 2000 పెట్టి షూస్ కొనచ్చా?", "क्या मैं 5000 का फ़ोन ले सकता हूँ?"];
 
-type Result = { question: string; lang: AnswerLanguage; facts: AskFacts; answer: string; fromModel: boolean };
+type Result = { question: string; lang: AnswerLanguage; facts: AskFacts; answer: string; fromModel: boolean; price: Price };
 
 const VERDICT = {
   fine: { label: "Yes", cls: "bg-mint text-mint-ink" },
@@ -33,21 +37,33 @@ export function AskBox() {
   const [result, setResult] = useState<Result | null>(null);
   const [audio, setAudio] = useState<"none" | "loading" | "ready" | "playing" | "unavailable">("none");
   const player = useRef<HTMLAudioElement | null>(null);
+  const spokenIn = useRef<string | null>(null); // language Saaras heard, kept for re-asks
+  const [missing, setMissing] = useState<{ suggestion: number | null } | null>(null); // no price found
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => () => player.current?.pause(), []);
 
-  async function ask(q = question, language: string | null = null) {
+  // amount: a price the user typed or picked, which replaces Kharcha's reading.
+  async function ask(q = question, language: string | null = spokenIn.current, amount?: number) {
     const text = q.trim();
     if (!text || asking) return;
+    spokenIn.current = language;
+    setQuestion(text);
     setAsking(true);
     setError(null);
+    setMissing(null);
+    setEditing(false);
     setResult(null);
     player.current?.pause();
     player.current = null;
     setAudio("none");
     try {
-      const res = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: text, language }) });
+      const res = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: text, language, amount }) });
       const body = await res.json().catch(() => null);
+      if (res.status === 422 && body?.needsAmount) {
+        setMissing({ suggestion: typeof body.suggestion === "number" ? body.suggestion : null });
+        throw new Error(body.error);
+      }
       if (!res.ok) throw new Error(body?.error || "Kharcha couldn't answer just now. Try again in a moment.");
       setResult(body as Result);
       loadAudio(body as Result);
@@ -102,12 +118,22 @@ export function AskBox() {
               {audio === "loading" ? "Getting the voice…" : audio === "playing" ? "Pause" : "Hear it"}
             </button>
           )}
+          <PriceNote price={result.price} amount={f.amount} onPick={(n) => ask(result.question, spokenIn.current, n)} />
           {f.verdict === "no_budget" ? (
             <Link href="/" className={btn.outline}>Set this month&apos;s budget</Link>
           ) : (
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 border-t-2 border-dashed border-line pt-3 text-[15px]">
-              <dt className="text-muted-ink">Price</dt>
-              <dd className="text-right font-bold tabular-nums">{inr(f.amount)}</dd>
+              <dt className="self-center text-muted-ink">Price</dt>
+              <dd className="text-right">
+                <button
+                  type="button"
+                  onClick={() => setEditing(true)}
+                  aria-label={`Price ${inr(f.amount)}. Change it`}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-full border-[1.5px] border-edge px-2.5 font-bold tabular-nums hover:border-ink"
+                >
+                  {inr(f.amount)} <Pencil className="size-3.5 text-plum" aria-hidden="true" />
+                </button>
+              </dd>
               <dt className="text-muted-ink">Left to spend</dt>
               <dd className="text-right font-bold tabular-nums">
                 {inr(f.left)} <span className="text-faint-ink">→</span>{" "}
@@ -134,6 +160,9 @@ export function AskBox() {
               )}
             </dl>
           )}
+          {editing && (
+            <PriceInput label="The right price" initial={f.amount} onSubmit={(n) => ask(result.question, spokenIn.current, n)} onCancel={() => setEditing(false)} />
+          )}
           <p className="text-[12px] text-faint-ink">
             Figures from your khata and Knows you.{result.fromModel ? " Sarvam 105B wrote the words." : ""}
           </p>
@@ -156,8 +185,8 @@ export function AskBox() {
       <textarea
         id="ask-text"
         value={question}
-        onChange={(e) => { setQuestion(e.target.value); if (error) setError(null); }}
-        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } }}
+        onChange={(e) => { setQuestion(e.target.value); if (error) setError(null); if (missing) setMissing(null); }}
+        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(question, null); } }}
         maxLength={MAX_QUESTION}
         rows={2}
         aria-describedby="ask-hint"
@@ -175,6 +204,16 @@ export function AskBox() {
         </div>
       )}
       {error && <p role="alert" className="text-[15px] font-semibold text-danger">{error}</p>}
+      {missing && !asking && (
+        <div className="flex flex-col gap-2">
+          {missing.suggestion != null && (
+            <button type="button" onClick={() => ask(question, spokenIn.current, missing.suggestion!)} className="self-start rounded-full border-2 border-plum px-3 py-1.5 text-[15px] font-extrabold text-plum hover:bg-blush/40">
+              Did you mean {inr(missing.suggestion)}?
+            </button>
+          )}
+          <PriceInput label="What does it cost?" onSubmit={(n) => ask(question, spokenIn.current, n)} />
+        </div>
+      )}
       <VoiceButton
         label="Ask by voice"
         disabled={asking}
@@ -182,12 +221,66 @@ export function AskBox() {
         onError={setError}
         onText={(text, language) => { setQuestion(text.slice(0, MAX_QUESTION)); ask(text.slice(0, MAX_QUESTION), language); }}
       />
-      <button type="button" onClick={() => ask()} disabled={asking || listening || !question.trim()} className={btn.primary}>
+      <button type="button" onClick={() => ask(question, null)} disabled={asking || listening || !question.trim()} className={btn.primary}>
         <MessageCircleQuestion className="size-5" aria-hidden="true" />
         {asking ? "Checking…" : "Ask Kharcha"}
       </button>
       {asking && <p role="status" className="text-center text-[14px] text-muted-ink">Checking your budget, payments and goals…</p>}
     </section>
+  );
+}
+
+// How the price was read, shown only when it deserves a second look.
+function PriceNote({ price, amount, onPick }: { price: Price; amount: number; onPick: (n: number) => void }) {
+  if (price.source === "user") return <p className="text-[14px] text-muted-ink">Using the price you chose.</p>;
+  if (!price.check) return null;
+  return (
+    <div className="flex flex-col gap-2 rounded-[12px] bg-notice px-3 py-2.5 text-[14px] leading-snug text-notice-ink">
+      <p>
+        Read the price as <b>{inr(amount)}</b>
+        {price.quote ? <> from <q className="font-semibold">{price.quote}</q></> : null}. Not right? Tap the price below.
+      </p>
+      {price.alt != null && (
+        <button type="button" onClick={() => onPick(price.alt!)} className="self-start rounded-full border-2 border-notice-ink/60 bg-white px-3 py-1 font-extrabold hover:border-notice-ink">
+          Meant {inr(price.alt)}?
+        </button>
+      )}
+    </div>
+  );
+}
+
+// Type the price: replaces whatever Kharcha read from the question.
+function PriceInput({ label, initial, onSubmit, onCancel }: { label: string; initial?: number; onSubmit: (n: number) => void; onCancel?: () => void }) {
+  const [value, setValue] = useState(initial != null ? String(initial) : "");
+  const [bad, setBad] = useState(false);
+  function submit() {
+    const n = parseRupees(value);
+    if (n == null || n <= 0 || n > 1e8) return setBad(true);
+    onSubmit(n);
+  }
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor="ask-price" className="text-[14px] font-bold text-ink">{label}</label>
+      <div className="grid grid-cols-[1fr_auto] gap-2">
+        <div className="flex h-12 items-center rounded-[12px] border-2 border-ink bg-cream px-3 focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-teal">
+          <span className="text-[17px] font-bold text-muted-ink" aria-hidden="true">₹</span>
+          <input
+            id="ask-price"
+            inputMode="decimal"
+            autoFocus
+            value={value}
+            onChange={(e) => { setValue(e.target.value); setBad(false); }}
+            onKeyDown={(e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") onCancel?.(); }}
+            aria-invalid={bad}
+            aria-describedby={bad ? "ask-price-err" : undefined}
+            className="w-full bg-transparent px-1.5 text-[17px] font-bold tabular-nums text-ink outline-none"
+          />
+        </div>
+        <button type="button" onClick={submit} className="h-12 rounded-[12px] bg-plum px-4 text-[16px] font-extrabold text-white hover:bg-plum-deep">Check</button>
+      </div>
+      {bad && <p id="ask-price-err" role="alert" className="text-[14px] font-semibold text-danger">Enter the price as a number, like 3000.</p>}
+      {onCancel && <button type="button" onClick={onCancel} className="self-start text-[14px] font-bold text-plum underline underline-offset-2">Keep {initial != null ? inr(initial) : "it"}</button>}
+    </div>
   );
 }
 

@@ -17,10 +17,13 @@ export function asciiDigits(s: string): string {
   return s.replace(INDIC_DIGITS, (d) => String((d.charCodeAt(0) & 0xf) - 6));
 }
 
+// Scale words that follow a figure ("3 thousand", "20 వేలు", "1.5 lakh").
+// Latin words need a word end: "3k" yes, but not Hinglish "2000 ka" or "5 kg".
 const MULTIPLIERS: [RegExp, number][] = [
-  // Latin words need a word end: "3k" yes, but not Hinglish "2000 ka" or "5 kg".
-  [/^(k\b|thousand|వేలు|వేల|వెయ్యి|हज़ार|हजार|hazaar\b|hazar\b|ஆயிரம்|ಸಾವಿರ|ആയിരം)/i, 1000],
-  [/^(lakhs?\b|lacs?\b|లక్ష|లక్షలు|लाख|லட்சம்|ಲಕ್ಷ|ലക്ഷം)/i, 100000],
+  [/^(hundreds?\b|sau\b|వంద|सौ|நூறு|ನೂರು|നൂറ)/i, 100],
+  [/^(k\b|thousands?\b|వేలు|వేల|వెయ్యి|हज़ार|हजार|hazaa?r\b|hajaa?r\b|ஆயிரம்|ಸಾವಿರ|ആയിരം)/i, 1000],
+  [/^(lakhs?\b|lacs?\b|లక్ష|लाख|லட்சம்|ಲಕ್ಷ|ലക്ഷം)/i, 100000],
+  [/^(crores?\b|కోటి|करोड़|करोड|கோடி|ಕೋಟಿ|കോടി)/i, 10000000],
 ];
 
 const MONEY_BEFORE = /(₹|rs\.?|inr)\s*$/i;

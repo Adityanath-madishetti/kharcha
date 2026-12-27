@@ -12,7 +12,8 @@
     "try:translate": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-translate.ts",
     "try:chat": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-chat.ts",
     "try:stt": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-stt.ts",
-    "try:ask": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-ask.ts"
+    "try:ask": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-ask.ts",
+    "try:price": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-price.ts"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
