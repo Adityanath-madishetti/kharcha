@@ -123,6 +123,13 @@ the conversation. Newest day first.
   spend, Sarvam 105B words a 2–3 sentence answer in the question's language
   (reasoning off, 0.2–0.4 s), every number checked against the facts, Bulbul
   (`bulbul:v4-flash`) reads it out. `npm run try:ask`. Tests: 180.
+- **Ask's price, trustable (D34):** two readers. Sarvam 105B returns the price
+  with the exact words it read it from; code confirms the quote is in the
+  question and says that amount, else falls back to patterns. Disagreement and
+  prices read from words are flagged on the card with a one-tap alternative;
+  the price is always tappable to correct; no price → "What does it cost?".
+  Reads typed number words in any language. 24/24 live (`npm run try:price`).
+  Tests: 217.
 
 ### Next (Dec 26 — discuss each with the builder before building)
 

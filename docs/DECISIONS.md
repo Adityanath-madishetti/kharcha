@@ -303,3 +303,31 @@ match means a missed flag, never a wrong one.
 - The card shows the figures themselves (price, left → after, per day → after,
   what's already taken out), so the user never has to trust the prose.
 
+### D34 — Ask's price: 105B proposes with a quote, code confirms, the user can correct
+**Dec 27.** Replaces the regex-only price of D33 after the regex misread
+Hinglish ("2000 ka" → ×1000) and couldn't read number words at all.
+- **Two readers.** `askAmount` (patterns) and Sarvam 105B (`lib/sarvam/price.ts`),
+  which must return `{amount, quote}`: the exact words it read the price from,
+  or `{amount: null}` when there's no price or it isn't sure. Plain JSON with
+  few-shot examples, reasoning off, temperature 0, 3 s limit, run alongside the
+  database reads so it adds no wait (~0.15 s measured).
+- **Code confirms, never trusts** (`checkReading`, `lib/price.ts`): the quote must
+  be in the question (after evening out digits' script, commas, case, spaces,
+  zero-width joiners); a quote with digits must give the same amount through
+  `askAmount`; a quote in words only (no Indic number-word parser exists) must
+  contain a scale word and fall in its range (thousand: 1,000–99,999, etc.).
+  So the model can only choose among figures the user wrote.
+- **Combining** (`resolvePrice`): agree → use it. Disagree → the model's checked
+  figure (it reads meaning: "shoes for 2500 if I have 10000"), with "Meant
+  ₹10,000?" one tap away. Only the model (words) → use it, flagged. Model fails
+  the check → patterns, flagged. Model timed out → patterns, as before. Neither
+  → no price; an unconfirmed model figure is only offered ("Did you mean ₹50?").
+- **The user always has the last word**: the price on the card is a button that
+  opens an input; a typed or picked price re-asks with `amount` (checked
+  like the card's input: digits, commas, ₹, two decimals) and the card says
+  "Using the price you chose". No price found → "What does it cost?" inline.
+- Researched first (quote-grounding as in Anthropic's guidance and Google's
+  LangExtract; abstain option; human correction). Rejected: `json_schema`
+  (D31), voting across samples (little gain), npm number-word packages (no
+  Indic). Live: 24/24 tricky questions (`npm run try:price`), 217 tests.
+

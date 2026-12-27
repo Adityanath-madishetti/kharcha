@@ -64,8 +64,8 @@ flowchart TB
         speechApi["Route handler<br/>POST /api/speech<br/>voice clip in, text out"]
         askApi["Route handler<br/>POST /api/ask<br/>question in, verdict + figures + answer out"]
         speakApi["Route handler<br/>POST /api/speak<br/>answer text in, audio out"]
-        reads["lib/khata.ts, lib/prices.ts, lib/knows.ts reads<br/>+ budget.ts, knowledge.ts, ask.ts, categories.ts, pricing.ts, receipts.ts, dates.ts"]
-        sarvamLib["lib/sarvam<br/>client.ts, docai.ts, translate.ts, chat.ts, stt.ts, ask.ts, tts.ts<br/>server-only"]
+        reads["lib/khata.ts, lib/prices.ts, lib/knows.ts reads<br/>+ budget.ts, knowledge.ts, ask.ts, price.ts, categories.ts, pricing.ts, receipts.ts, dates.ts"]
+        sarvamLib["lib/sarvam<br/>client.ts, docai.ts, translate.ts, chat.ts, stt.ts, ask.ts, price.ts, tts.ts<br/>server-only"]
     end
 
     subgraph supa["Supabase"]
@@ -395,9 +395,14 @@ sequenceDiagram
     participant S as POST /api/speak
     participant T as Bulbul TTS
     U->>B: "Can I afford ₹3,000 headphones?" typed, or spoken (Saaras, auto-asks)
-    B->>A: { question, language? }
-    A->>A: askAmount: price by pattern (₹3,000, 3k, 20 వేలు)
-    A->>D: budget, this month's bills, Knows-you cards
+    B->>A: { question, language?, amount? (a price the user corrected) }
+    par
+        A->>D: budget, this month's bills, Knows-you cards
+    and
+        A->>L: which figure is the price? reply {amount, quote}
+        L-->>A: {"amount":3000,"quote":"₹3,000"} or null
+    end
+    A->>A: resolvePrice: quote must be in the question and say that amount,<br/>compared with askAmount (patterns); disagreement flagged
     A->>A: askFacts: left, left after, per day, verdict (fine / tight / over)
     A->>L: fact sheet + question, reasoning off, answer in the question's language
     L-->>A: 2–3 sentences
@@ -411,7 +416,10 @@ sequenceDiagram
 The verdict and every figure on the card come from arithmetic in
 `lib/ask.ts`. 105B is told the verdict and may only repeat the figures it was
 given; a reply with any other number is discarded for a plain English answer
-built from the same facts (D33). Nothing is saved.
+built from the same facts (D33). The price is read by patterns and by 105B,
+which must quote the words it read it from; code confirms the quote before
+using it, flags disagreement, and the price on the card is tappable to correct
+(D34). Nothing is saved.
 
 ## 7. Planned, not built yet
 
