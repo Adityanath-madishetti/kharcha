@@ -1,16 +1,24 @@
+import { AskBox } from "@/components/kharcha/ask-box";
 import { Band } from "@/components/kharcha/band";
 import { BottomNav } from "@/components/kharcha/bottom-nav";
-import { Screen } from "@/components/kharcha/ui";
+import { Screen, inr } from "@/components/kharcha/ui";
+import { leftToSpend } from "@/lib/budget";
+import { loadHome } from "@/lib/khata";
+import { loadKnowledge } from "@/lib/knows";
 
-export default function Page() {
+// Ask before you buy. The header shows the same left to spend as home, so the
+// answer below is plainly about that number.
+
+export default async function AskPage() {
+  const [h, k] = await Promise.all([loadHome(), loadKnowledge()]);
+  const { left } = leftToSpend({ budget: h.budget, spent: h.spent, daysLeft: h.month.daysLeft, committed: k.committed, setAside: k.setAside });
+  const subtitle =
+    left == null ? "Set a budget on Khata to get answers" : left >= 0 ? `${inr(left)} left to spend this month` : `${inr(-left)} over this month`;
   return (
     <Screen>
-      <Band title="Ask Kharcha" subtitle="Being built this week" />
-      <main className="flex flex-1 flex-col gap-3 px-6 pt-4">
-        <p className="text-lg leading-snug font-medium text-ink-soft">Ask before you buy, by typing or talking, and hear the answer in your language.</p>
-        <p className="rounded-[14px] bg-notice px-3.5 py-3 text-[15px] font-medium text-notice-ink">
-          This tab isn&apos;t ready yet. Scanning, typing and your khata already work.
-        </p>
+      <Band title="Ask Kharcha" subtitle={subtitle} />
+      <main className="flex flex-1 flex-col gap-4 px-5 pt-2.5 pb-5">
+        <AskBox />
       </main>
       <BottomNav current="/ask" />
     </Screen>
