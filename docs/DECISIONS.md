@@ -251,3 +251,23 @@ match means a missed flag, never a wrong one.
   set aside, the card asks for one.
 - **Spending caps** are shown against this month's category spend on the Knows
   tab; Analysis will use them later.
+
+### D32 — Voice notes become text the user can fix before anything reads them
+**Dec 27.**
+- **Saaras `saaras:v4`, `language_code: "unknown"`, `mode: "transcribe"`.**
+  Auto-detect means no language picker is needed to speak: tested live with
+  Bulbul-made clips, Telugu, Hindi and English were each detected correctly,
+  and spoken numbers came back as digits ("ఎనిమిది వేలు" → 8000, "बीस हज़ार" →
+  20,000), in under 0.3 s.
+- **The transcript goes into the note box, not straight to 105B.** The user sees
+  what Saaras heard, can fix a misheard amount, and taps Tell Kharcha. One extra
+  tap, but a wrong number never reaches the confirm card unseen, and it shows
+  the user that their speech was understood. A second recording appends.
+- **30-second cap enforced in the browser** (Saaras REST limit): a countdown and
+  draining bar, auto-stop at 0. `/api/speech` also refuses files over 3 MB,
+  non-audio types, non-multipart bodies and cross-origin posts.
+- **No mic, mic denied, or no MediaRecorder:** the button hides or explains, and
+  typing always works.
+- One shared recorder (`voice-button.tsx`) and one endpoint (`/api/speech`) for
+  every voice surface: Knows you now, Say it and Ask next.
+

@@ -80,6 +80,8 @@ All calls server-side, routed through `lib/sarvam/client.ts`.
     `ashok_hi_news`, `aditya_hi_conversational`
 - **Write TTS input in native script.** Romanised Indic text degrades the voice.
 - Response `audios` is an array of base64 strings.
+- JS SDK: `textToSpeech.convert({ text, language_code, speaker, model })` —
+  the field is `language_code`, not `target_language_code`.
 
 **Translate** (`mayura:v1`) — `client.text.translate()`
 - Powers the "Show in English" toggle. `source_language_code: "auto"` works on
@@ -90,6 +92,9 @@ All calls server-side, routed through `lib/sarvam/client.ts`.
 
 **Saaras** (`saaras:v4`) — STT
 - 30-second cap per request. Enforce it in the recorder UI with a visible countdown.
+- `language_code: "unknown"` auto-detects (verified Dec 27: te, hi, en), and
+  `mode: "transcribe"` returns spoken numbers as digits. Built in
+  `lib/sarvam/stt.ts`; check with `npm run try:stt`.
 
 **Sarvam 105B** (`sarvam-105b`) — chat
 - Note the `/v1` prefix: `POST /v1/chat/completions`. Every other endpoint sits at

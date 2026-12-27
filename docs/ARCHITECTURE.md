@@ -7,7 +7,8 @@ The shipped slice: sign in with Google or email, set a monthly budget, see
 what's left to spend and where the money went by category, add a kharcha by
 photo (Sarvam Vision) or by typing, check and correct every field (with an
 optional "Show in English" from Sarvam Translate), save it, then browse, open,
-edit or delete any bill.
+edit or delete any bill. On Knows you, tell Kharcha about rent, goals and caps by
+typing or speaking (Saaras), and Sarvam 105B turns the note into cards to confirm.
 
 ## 1. System context (C4 level 1)
 
@@ -20,6 +21,7 @@ flowchart LR
     docai["Sarvam Doc AI<br/>sarvam-vision-v1"]
     mayura["Sarvam Translate<br/>mayura:v1"]
     llm["Sarvam 105B<br/>sarvam-105b"]
+    stt["Sarvam Saaras<br/>saaras:v4"]
 
     user -- "HTTPS: sign in, scan or type a bill, confirm, browse" --> kharcha
     kharcha -- "Auth and SQL as the signed-in user, RLS enforced" --> supabase
@@ -27,6 +29,7 @@ flowchart LR
     kharcha -- "Read a bill photo, server-side" --> docai
     kharcha -- "Shop and item names to English, server-side" --> mayura
     kharcha -- "Notes about rent, goals, caps to proposed cards, server-side" --> llm
+    kharcha -- "Spoken note to text, server-side" --> stt
 ```
 
 The browser never talks to Sarvam and never sees the Sarvam key: every Sarvam
@@ -45,7 +48,7 @@ flowchart TB
     subgraph vercel["Vercel: Next.js 16 app, functions in bom1 Mumbai"]
         proxy["proxy.ts<br/>refreshes the Supabase session on every request,<br/>sends signed-out users to /login"]
         pages["Server pages<br/>/ home: budget, left to spend, still to come, category bars, recent<br/>/knows: what Kharcha knows<br/>/add, /spending, /bills/id, /bills/id/edit<br/>/login, /login/email"]
-        client["Client components<br/>add-flow.tsx: choose, reading, error, confirm<br/>receipt-form.tsx: confirm and correct, Show in English<br/>spending-list.tsx: search and category filter<br/>knows-input.tsx, card-editor.tsx, knowledge-item.tsx"]
+        client["Client components<br/>add-flow.tsx: choose, reading, error, confirm<br/>receipt-form.tsx: confirm and correct, Show in English<br/>spending-list.tsx: search and category filter<br/>knows-input.tsx, card-editor.tsx, knowledge-item.tsx<br/>voice-button.tsx: record up to 30 s"]
         authActions["Server actions<br/>app/login/actions.ts<br/>signIn, signUp, signInWithGoogle, signOut"]
         callback["Route handler<br/>GET /auth/callback<br/>exchangeCodeForSession"]
         dataActions["Server actions<br/>app/actions.ts<br/>saveReceipt, updateReceipt, deleteReceipt, setBudget<br/>saveKnowledge, updateKnowledge, deleteKnowledge, markPaid, unmarkPaid"]
@@ -53,8 +56,9 @@ flowchart TB
         translate["Route handler<br/>POST /api/translate"]
         prices["Route handler<br/>POST /api/prices<br/>price memory check"]
         knowledgeApi["Route handler<br/>POST /api/knowledge<br/>note in, proposed cards out"]
+        speechApi["Route handler<br/>POST /api/speech<br/>voice clip in, text out"]
         reads["lib/khata.ts, lib/prices.ts, lib/knows.ts reads<br/>+ budget.ts, knowledge.ts, categories.ts, pricing.ts, receipts.ts, dates.ts"]
-        sarvamLib["lib/sarvam<br/>client.ts, docai.ts, translate.ts, chat.ts<br/>server-only"]
+        sarvamLib["lib/sarvam<br/>client.ts, docai.ts, translate.ts, chat.ts, stt.ts<br/>server-only"]
     end
 
     subgraph supa["Supabase"]
@@ -66,6 +70,7 @@ flowchart TB
     docai["Sarvam Doc AI<br/>sarvam-vision-v1"]
     mayura["Sarvam Translate<br/>mayura:v1"]
     llm["Sarvam 105B<br/>sarvam-105b"]
+    stt["Sarvam Saaras<br/>saaras:v4"]
 
     user --> proxy --> pages
     pages --> client
@@ -79,6 +84,8 @@ flowchart TB
     prices --> sarvamLib
     client -- "note to read" --> knowledgeApi
     knowledgeApi --> sarvamLib
+    client -- "multipart voice clip" --> speechApi
+    speechApi --> sarvamLib
     client -- "confirmed draft, delete, budget" --> dataActions
     dataActions -- "insert, update, delete as user" --> db
     proxy -- "getClaims" --> sbAuth
@@ -90,6 +97,7 @@ flowchart TB
     sarvamLib --> docai
     sarvamLib --> mayura
     sarvamLib --> llm
+    sarvamLib --> stt
 ```
 
 Functions run in Vercel's Mumbai region (`bom1`, set in `vercel.json`), next to
@@ -318,11 +326,20 @@ category and text length.
 sequenceDiagram
     actor U as User
     participant K as /knows (knows-input.tsx)
+    participant V as POST /api/speech
+    participant T as Saaras STT
     participant A as POST /api/knowledge
     participant L as Sarvam 105B
     participant S as saveKnowledge
     participant D as Postgres (knowledge)
-    U->>K: "Rent is ₹8,000 on the 5th" (any language)
+    opt Spoken instead of typed
+        U->>K: tap the mic, speak (stops itself at 30 s)
+        K->>V: audio clip (max 3 MB)
+        V->>T: saaras:v4, language auto-detect
+        T-->>V: text, numbers as digits, language
+        V-->>K: text into the note box ("Heard in Telugu")
+    end
+    U->>K: "Rent is ₹8,000 on the 5th" (any language), edited if needed
     K->>A: { text } (max 500 chars)
     A->>L: system prompt + note, reasoning "low", plain JSON reply
     L-->>A: {"cards":[...]}
@@ -348,7 +365,9 @@ into this month's figures:
   the money moves from "still to pay" to "spent" and left to spend holds still.
 
 Sarvam 105B only proposes: amounts come from the user's own words, every card is
-shown and editable, and nothing is saved without Save (D31).
+shown and editable, and nothing is saved without Save (D31). A spoken note lands
+in the note box as text first, so a misheard word is fixed before 105B reads it
+(D32).
 
 ## 6. Planned, not built yet
 
@@ -361,7 +380,6 @@ flowchart LR
     app["Kharcha app<br/>(built)"]
 
     subgraph planned["Planned"]
-        knowSpeak["Knows you by voice<br/>spoken notes"]
         ask["Ask<br/>can I afford this?"]
         analysis["Analysis<br/>monthly breakdown + short note"]
         voice["Say it<br/>spoken entry on Add"]
@@ -369,17 +387,15 @@ flowchart LR
         lang["Language picker<br/>one extra language beside English"]
     end
 
-    stt["Saaras STT<br/>saaras:v4"]
+    stt["Saaras STT<br/>saaras:v4 (built for Knows you)"]
     tts["Bulbul TTS<br/>bulbul:v4-flash"]
     llm2["Sarvam 105B<br/>sarvam-105b (built for Knows you)"]
 
-    app -.-> knowSpeak
     app -.-> ask
     app -.-> analysis
     app -.-> voice
     app -.-> demo
     app -.-> lang
-    knowSpeak -.-> stt
     voice -.-> stt
     ask -.-> stt
     ask -.-> llm2
@@ -387,10 +403,11 @@ flowchart LR
     analysis -.-> llm2
 
     classDef todo stroke-dasharray: 5 5,fill:#f6f6f6,color:#555
-    class knowSpeak,ask,analysis,voice,demo,lang,stt,tts,llm2 todo
+    class ask,analysis,voice,demo,lang,tts todo
 ```
 
 The rule for these when they land: every figure comes from SQL, and Sarvam 105B
-only writes prose around numbers it was handed. Voice input (Saaras) is capped
-at 30 seconds per request. Also not built: keeping receipt images in Supabase
+only writes prose around numbers it was handed. Voice input (Saaras, built) is
+capped at 30 seconds per request; Say it and Ask reuse `voice-button.tsx` and
+`/api/speech`. Also not built: keeping receipt images in Supabase
 Storage.

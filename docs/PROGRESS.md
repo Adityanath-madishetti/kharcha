@@ -108,6 +108,14 @@ the conversation. Newest day first.
   Parser tested live on 16 notes; 105B's `json_schema` mode rejected (invents
   data). Tests: 150+.
 
+### Dec 27 — Done
+
+- **Knows you by voice (D32):** a mic button on Knows you records up to 30 s
+  with a visible countdown; Saaras (`saaras:v4`, `/api/speech`, language
+  auto-detect) turns it into text in the note box, where the user checks it
+  before Tell Kharcha. Tested live: Telugu, Hindi and English clips each
+  detected correctly with numbers as digits, under 0.3 s. `npm run try:stt`.
+
 ### Next (Dec 26 — discuss each with the builder before building)
 
 - [ ] Builder: delete the old Sarvam key in the Sarvam dashboard
@@ -122,7 +130,8 @@ the conversation. Newest day first.
 - [ ] Language picker: English + one extra language (D25)
 - [x] Price memory: per-item history, overcharge flag
 - [x] Knows you, typed: commitments, goals, caps, context; left to spend subtracts them (Day 3, pulled forward)
-- [ ] Knows you by voice (Saaras), Ask (105B + Bulbul)
+- [x] Knows you by voice (Saaras), Dec 27
+- [ ] Ask (105B + Bulbul)
 - [ ] Optional, builder to decide: per-user daily scan cap
 
 ### Learned
