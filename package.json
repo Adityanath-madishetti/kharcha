@@ -10,7 +10,8 @@
     "test": "vitest run",
     "try:docai": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-docai.ts",
     "try:translate": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-translate.ts",
-    "try:chat": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-chat.ts"
+    "try:chat": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-chat.ts",
+    "try:stt": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-stt.ts"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
