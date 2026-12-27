@@ -23,7 +23,7 @@ async function main() {
     const t0 = Date.now();
     const tts = await sarvam().textToSpeech.convert({
       text: n.text,
-      target_language_code: n.lang as "te-IN",
+      language_code: n.lang as "te-IN",
       speaker: n.speaker as never,
       model: "bulbul:v4-flash",
     });

@@ -1,14 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { saveKnowledge } from "@/app/actions";
 import { cardProblem, cleanCard, MAX_TEXT, type Card } from "@/lib/knowledge";
 import { CardEditor, fromDraft, toDraft, type Draft } from "./card-editor";
 import { btn } from "./ui";
+import { languageName, VoiceButton } from "./voice-button";
 
-// "Kharcha should know…": write in any language → Sarvam 105B proposes cards →
+// "Kharcha should know…": write or speak (Saaras) in any language → Sarvam 105B proposes cards →
 // the user checks and corrects them → Save. Nothing is stored before Save.
 
 const EXAMPLES = ["Rent is ₹8,000 on the 5th", "మార్చి లోపు గోవా ట్రిప్ కోసం 20 వేలు దాచాలి", "Keep eating out under ₹2,000", "Salary comes on the 1st"];
@@ -22,6 +23,17 @@ export function KnowsInput({ today, first }: { today: string; first: boolean }) 
   const [error, setError] = useState<string | null>(null);
   const [problems, setProblems] = useState<(string | null)[]>([]);
   const [saving, startSave] = useTransition();
+  const [heard, setHeard] = useState<string | null>(null); // "Heard in Telugu" after a voice note
+  const box = useRef<HTMLTextAreaElement>(null);
+
+  function addSpoken(spoken: string, language: string | null) {
+    const joined = text.trim() ? `${text.trim()} ${spoken}` : spoken;
+    setText(joined.slice(0, MAX_TEXT));
+    const name = languageName(language);
+    setHeard(name ? `Heard in ${name}. Check it, then tap Tell Kharcha.` : "Check what Kharcha heard, then tap Tell Kharcha.");
+    setError(null);
+    box.current?.focus();
+  }
 
   async function read() {
     const note = text.trim();
@@ -62,6 +74,7 @@ export function KnowsInput({ today, first }: { today: string; first: boolean }) 
       if (!res.ok) return setError(res.error);
       setDrafts(null);
       setText("");
+      setHeard(null);
       setAsked("");
       setError(null);
       router.refresh();
@@ -111,15 +124,17 @@ export function KnowsInput({ today, first }: { today: string; first: boolean }) 
       </label>
       <p id="knows-hint" className="text-[14px] leading-snug text-muted-ink">
         {first
-          ? "Rent, EMIs, a goal you're saving for, a spending cap. Write it your way, in any language."
-          : "Anything else? Write it your way, in any language."}
+          ? "Rent, EMIs, a goal you're saving for, a spending cap. Write it or say it your way, in any language."
+          : "Anything else? Write it or say it, in any language."}
       </p>
       <textarea
         id="knows-text"
+        ref={box}
         value={text}
         onChange={(e) => {
           setText(e.target.value);
           if (error) setError(null);
+          if (heard) setHeard(null);
         }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) read();
@@ -148,7 +163,9 @@ export function KnowsInput({ today, first }: { today: string; first: boolean }) 
       <span className={`-mt-1 self-end text-[12px] font-semibold ${text.length >= MAX_TEXT ? "text-danger" : "text-faint-ink"}`} aria-live="polite">
         {text.length > MAX_TEXT - 100 ? `${text.length}/${MAX_TEXT}` : ""}
       </span>
+      {heard && !error && <p role="status" className="text-[14px] font-semibold text-mint-ink">{heard}</p>}
       {error && <p role="alert" className="text-[15px] font-semibold text-danger">{error}</p>}
+      <VoiceButton onText={addSpoken} onError={setError} disabled={reading} label={text.trim() ? "Say more" : "Say it instead"} />
       <button type="button" onClick={read} disabled={reading || !text.trim()} className={btn.primary}>
         <Sparkles className="size-5" aria-hidden="true" />
         {reading ? "Reading…" : "Tell Kharcha"}
