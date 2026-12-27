@@ -131,6 +131,20 @@ the conversation. Newest day first.
   Reads typed number words in any language. 24/24 live (`npm run try:price`).
   Tests: 217.
 
+### Dec 28 — Done
+
+- **Analysis tab (D35):** month pace with a burn-up chart (run-out day at the
+  current day-to-day pace, and how much would come out of goal saving), your
+  spending limits with an even-pace tick, what moved against the same days
+  last month (with an item's rise split into price and quantity), paid more
+  than usual, where it went with last month's marks, and an honesty footer.
+  One note per month from Sarvam 105B about the single biggest finding, every
+  number checked (EN and TE tested live, 0.2–0.4 s); a quiet month gets one
+  calm line and no model call. `npm run try:analysis`.
+- **Demo seed:** three months of realistic bills relative to today (Telugu
+  slips, Swiggy screenshots, autos by voice, rent via Mark paid, tomatoes
+  dearer at Ratnadeep, oil creeping up). `npm run seed:demo`. Tests: 264.
+
 ### Next (Dec 26 — discuss each with the builder before building)
 
 - [ ] Builder: delete the old Sarvam key in the Sarvam dashboard

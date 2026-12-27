@@ -52,8 +52,8 @@ flowchart TB
 
     subgraph vercel["Vercel: Next.js 16 app, functions in bom1 Mumbai"]
         proxy["proxy.ts<br/>refreshes the Supabase session on every request,<br/>sends signed-out users to /login"]
-        pages["Server pages<br/>/ home: budget, left to spend, still to come, category bars, recent<br/>/knows: what Kharcha knows<br/>/ask: can I afford this?<br/>/add, /spending, /bills/id, /bills/id/edit<br/>/login, /login/email"]
-        client["Client components<br/>add-flow.tsx: choose, reading, error, confirm<br/>receipt-form.tsx: confirm and correct, Show in English<br/>spending-list.tsx: search and category filter<br/>knows-input.tsx, card-editor.tsx, knowledge-item.tsx<br/>voice-button.tsx: record up to 30 s<br/>ask-box.tsx: question, verdict, figures, Hear it"]
+        pages["Server pages<br/>/ home: budget, left to spend, still to come, category bars, recent<br/>/knows: what Kharcha knows<br/>/ask: can I afford this?<br/>/analysis: pace, limits, what moved, paid more<br/>/add, /spending, /bills/id, /bills/id/edit<br/>/login, /login/email"]
+        client["Client components<br/>add-flow.tsx: choose, reading, error, confirm<br/>receipt-form.tsx: confirm and correct, Show in English<br/>spending-list.tsx: search and category filter<br/>knows-input.tsx, card-editor.tsx, knowledge-item.tsx<br/>voice-button.tsx: record up to 30 s<br/>ask-box.tsx: question, verdict, figures, Hear it<br/>analysis-note.tsx: fetches the note"]
         authActions["Server actions<br/>app/login/actions.ts<br/>signIn, signUp, signInWithGoogle, signOut"]
         callback["Route handler<br/>GET /auth/callback<br/>exchangeCodeForSession"]
         dataActions["Server actions<br/>app/actions.ts<br/>saveReceipt, updateReceipt, deleteReceipt, setBudget<br/>saveKnowledge, updateKnowledge, deleteKnowledge, markPaid, unmarkPaid"]
@@ -64,8 +64,9 @@ flowchart TB
         speechApi["Route handler<br/>POST /api/speech<br/>voice clip in, text out"]
         askApi["Route handler<br/>POST /api/ask<br/>question in, verdict + figures + answer out"]
         speakApi["Route handler<br/>POST /api/speak<br/>answer text in, audio out"]
-        reads["lib/khata.ts, lib/prices.ts, lib/knows.ts reads<br/>+ budget.ts, knowledge.ts, ask.ts, price.ts, categories.ts, pricing.ts, receipts.ts, dates.ts"]
-        sarvamLib["lib/sarvam<br/>client.ts, docai.ts, translate.ts, chat.ts, stt.ts, ask.ts, price.ts, tts.ts<br/>server-only"]
+        noteApi["Route handler<br/>POST /api/analysis/note<br/>findings re-read, note out"]
+        reads["lib/khata.ts, lib/prices.ts, lib/knows.ts, lib/analysis-data.ts reads<br/>+ budget.ts, knowledge.ts, ask.ts, price.ts, analysis.ts, categories.ts, pricing.ts, receipts.ts, dates.ts"]
+        sarvamLib["lib/sarvam<br/>client.ts, docai.ts, translate.ts, chat.ts, stt.ts, ask.ts, price.ts, analysis.ts, tts.ts<br/>server-only"]
     end
 
     subgraph supa["Supabase"]
@@ -98,6 +99,9 @@ flowchart TB
     askApi -- "loadHome, loadKnowledge as user" --> reads
     askApi --> sarvamLib
     client -- "answer to read out" --> speakApi
+    client -- "note, please" --> noteApi
+    noteApi -- "loadAnalysis as user" --> reads
+    noteApi --> sarvamLib
     speakApi --> sarvamLib
     client -- "confirmed draft, delete, budget" --> dataActions
     dataActions -- "insert, update, delete as user" --> db
@@ -421,35 +425,62 @@ which must quote the words it read it from; code confirms the quote before
 using it, flags disagreement, and the price on the card is tappable to correct
 (D34). Nothing is saved.
 
-## 7. Planned, not built yet
+## 7. Analysis
 
-Everything dashed below is in `docs/PLAN.md` but **not in the code yet**. The
-Analysis tab exists in the bottom nav as a placeholder page,
-and "Say it" shows as "Coming soon" on the home and Add screens.
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant P as /analysis (server page)
+    participant D as Postgres (as user)
+    participant N as analysis-note.tsx
+    participant A as POST /api/analysis/note
+    participant L as Sarvam 105B
+    U->>P: open the tab
+    P->>D: budget, last + this month's bills with items, older priced lines, Knows-you cards
+    P->>P: analyse(): pace, caps, what moved, paid more, where it went, driver
+    P-->>U: every card and figure, plus the template note
+    N->>A: {} (a language at most)
+    A->>D: same reads again (the browser sends no figures)
+    A->>A: noteFacts(driver): plain lines; no driver → calm line, no model call
+    A->>L: facts, reasoning off, no advice but the cheaper shop
+    L-->>A: 2–3 sentences
+    A->>A: every number must be in the facts, else plainNote
+    A-->>N: note, swapped in under the headline
+```
+
+All arithmetic is in `lib/analysis.ts` (pure, tested on its own and on the
+demo seed). Comparisons are the same days of last month; rent, bills and
+Mark-paid bills stay out of pace and "what moved"; each card has a data floor
+and hides below it (D35).
+
+## 8. Planned, not built yet
+
+Everything dashed below is in `docs/PLAN.md` but **not in the code yet**.
+"Say it" shows as "Coming soon" on the home and Add screens.
 
 ```mermaid
 flowchart LR
     app["Kharcha app<br/>(built)"]
 
     subgraph planned["Planned"]
-        analysis["Analysis<br/>monthly breakdown + short note"]
+        moreCards["More Analysis cards<br/>small ones, price creep, one big bill"]
         voice["Say it<br/>spoken entry on Add"]
-        demo["Demo mode<br/>seeded account, no sign-up"]
+        demo["Demo mode<br/>seeded account, no sign-up<br/>(seed built: lib/demo-seed.ts)"]
         lang["Language picker<br/>one extra language beside English"]
     end
 
     stt["Saaras STT<br/>saaras:v4 (built: Knows you, Ask)"]
-    llm2["Sarvam 105B<br/>sarvam-105b (built: Knows you, Ask)"]
+    llm2["Sarvam 105B<br/>sarvam-105b (built: Knows you, Ask, Analysis note)"]
 
-    app -.-> analysis
+    app -.-> moreCards
     app -.-> voice
     app -.-> demo
     app -.-> lang
     voice -.-> stt
-    analysis -.-> llm2
+    lang -.-> llm2
 
     classDef todo stroke-dasharray: 5 5,fill:#f6f6f6,color:#555
-    class analysis,voice,demo,lang todo
+    class moreCards,voice,demo,lang todo
 ```
 
 The rule for these when they land: every figure comes from SQL, and Sarvam 105B

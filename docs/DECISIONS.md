@@ -331,3 +331,42 @@ Hinglish ("2000 ka" → ×1000) and couldn't read number words at all.
   (D31), voting across samples (little gain), npm number-word packages (no
   Indic). Live: 24/24 tricky questions (`npm run try:price`), 217 tests.
 
+
+### D35 — Analysis: one finding at a time, worked out by code, worded by 105B
+**Dec 28.** Replaces the placeholder tab. Researched first (what good expense
+apps analyse, and what holds up on little data); the rules that came out of it:
+- **Compare like with like.** This month from the 1st to today against last
+  month from the 1st to the same day (clamped: 31 Mar compares with 28 Feb),
+  never a part month against a whole one.
+- **Pace means day-to-day spending.** Rent, bills and bills added by Mark paid
+  (`raw->>from_knowledge`) are left out of the pace and of "what moved"; they
+  are lumps, not habits. Run-out day = today + left ÷ (flexible spend per day).
+  How much of the shortfall would eat this month's goal saving is shown too.
+- **Every card has a data floor** and stays hidden below it: pace from day 7
+  with 5 entries (else "too early"); cap pass-day from day 10 with 3 entries,
+  never for rent, bills, education or health; "what moved" needs 10 entries
+  last month, a rise of ₹200 and 20%, and 3 itemised bills in each period
+  before naming items; "paid more than usual" reuses price memory's flag
+  (2 past buys, 15%, ₹5) and shows from ₹100 total. A "Still learning" line
+  says which card is waiting for what.
+- **Price vs quantity.** An item's rise splits into price (p_now − p_before) ×
+  q_now and quantity (the exact remainder), only when every line in both
+  periods has a quantity in one unit; otherwise no split is claimed.
+- **One note, one finding.** Budget trouble (over, or running out) always leads
+  and names the category that moved most. Otherwise the finding with the most
+  rupees at stake: a cap, overpaying, or what moved.
+- **105B words, never computes** (`lib/sarvam/analysis.ts`): handed the finding
+  as plain lines; every number in the reply must appear in them, else the
+  template sentence (`plainNote`). Reasoning off, 0.2–0.4 s. No advice, except
+  "buy it at the shop where you usually pay less" when the facts name that shop
+  (unprompted tips like "order from places with lower fees" appeared in
+  testing and were cut). A month with nothing to flag gets a fixed calm line
+  and no model call: never manufactured criticism.
+- **Fast page.** Figures render on the server; the note is fetched after
+  (`POST /api/analysis/note`, which re-reads the data itself; the browser sends
+  only a language).
+- Cut: weekday patterns (needs months of data), pie charts, external
+  benchmarks. Still to add: small frequent spends, price creep, one big bill.
+- **Demo seed** (`lib/demo-seed.ts`): three months relative to today,
+  deterministic, written so every card has something true to say; applied as
+  the signed-in user (`lib/demo-apply.ts`, RLS), `npm run seed:demo`.
