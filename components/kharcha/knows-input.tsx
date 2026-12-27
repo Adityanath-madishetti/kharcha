@@ -24,11 +24,11 @@ export function KnowsInput({ today, first }: { today: string; first: boolean }) 
   const [problems, setProblems] = useState<(string | null)[]>([]);
   const [saving, startSave] = useTransition();
   const [heard, setHeard] = useState<string | null>(null); // "Heard in Telugu" after a voice note
+  const [listening, setListening] = useState(false); // recording or transcribing
   const box = useRef<HTMLTextAreaElement>(null);
 
   function addSpoken(spoken: string, language: string | null) {
-    const joined = text.trim() ? `${text.trim()} ${spoken}` : spoken;
-    setText(joined.slice(0, MAX_TEXT));
+    setText((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken).slice(0, MAX_TEXT));
     const name = languageName(language);
     setHeard(name ? `Heard in ${name}. Check it, then tap Tell Kharcha.` : "Check what Kharcha heard, then tap Tell Kharcha.");
     setError(null);
@@ -87,7 +87,7 @@ export function KnowsInput({ today, first }: { today: string; first: boolean }) 
         <div className="flex flex-col gap-0.5">
           <h2 className="text-[19px] leading-tight font-extrabold text-plum">Is this right?</h2>
           <p className="text-[15px] leading-snug text-muted-ink">
-            From <q className="font-semibold text-ink">{asked}</q>. Fix anything that&apos;s off, then save.
+            From <q className="font-semibold text-ink">{asked.replace(/[\s.।]+$/, "")}</q>. Fix anything that&apos;s off, then save.
           </p>
         </div>
         {drafts.map((d, i) => (
@@ -143,10 +143,10 @@ export function KnowsInput({ today, first }: { today: string; first: boolean }) 
         rows={3}
         aria-describedby="knows-hint"
         placeholder="Rent is ₹8,000 on the 5th"
-        disabled={reading}
+        disabled={reading || listening}
         className="w-full resize-none rounded-[14px] border-2 border-ink bg-cream px-3.5 py-3 text-[17px] leading-snug font-medium text-ink outline-none placeholder:text-pale focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-teal disabled:opacity-70"
       />
-      {first && !text && (
+      {first && !text && !listening && (
         <div className="flex flex-wrap gap-1.5" aria-label="Examples">
           {EXAMPLES.map((ex) => (
             <button
@@ -165,8 +165,8 @@ export function KnowsInput({ today, first }: { today: string; first: boolean }) 
       </span>
       {heard && !error && <p role="status" className="text-[14px] font-semibold text-mint-ink">{heard}</p>}
       {error && <p role="alert" className="text-[15px] font-semibold text-danger">{error}</p>}
-      <VoiceButton onText={addSpoken} onError={setError} disabled={reading} label={text.trim() ? "Say more" : "Say it instead"} />
-      <button type="button" onClick={read} disabled={reading || !text.trim()} className={btn.primary}>
+      <VoiceButton onText={addSpoken} onError={setError} onBusy={setListening} disabled={reading} label={text.trim() ? "Say more" : "Say it instead"} />
+      <button type="button" onClick={read} disabled={reading || listening || !text.trim()} className={btn.primary}>
         <Sparkles className="size-5" aria-hidden="true" />
         {reading ? "Reading…" : "Tell Kharcha"}
       </button>

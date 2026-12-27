@@ -9,6 +9,10 @@ import { Mic, Square, X } from "lucide-react";
 // nothing is acted on straight from speech.
 
 const LIMIT = 30;
+// Stop half a second early: the timer ticks every 200 ms and the clock starts
+// just after the recorder does, so stopping at exactly 0 sometimes produced a
+// clip a fraction over 30 s, which Saaras rejects outright.
+const STOP_AT = LIMIT - 0.5;
 const MIN_SECONDS = 0.7;
 const TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
 
@@ -32,11 +36,13 @@ type Phase = "idle" | "starting" | "recording" | "sending";
 export function VoiceButton({
   onText,
   onError,
+  onBusy,
   disabled,
   label = "Speak it",
 }: {
   onText: (text: string, language: string | null) => void;
   onError: (message: string | null) => void;
+  onBusy?: (busy: boolean) => void; // recording or transcribing: the form should hold still
   disabled?: boolean;
   label?: string;
 }) {
@@ -56,6 +62,10 @@ export function VoiceButton({
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
   }
+
+  useEffect(() => {
+    onBusy?.(phase !== "idle");
+  }, [phase, onBusy]);
 
   // Let go of the microphone if the page changes mid-recording.
   useEffect(() => () => {
@@ -109,9 +119,9 @@ export function VoiceButton({
       setLeft(LIMIT);
       setPhase("recording");
       timer.current = setInterval(() => {
-        const remaining = LIMIT - (Date.now() - started.current) / 1000;
-        setLeft(Math.max(0, Math.ceil(remaining)));
-        if (remaining <= 0 && rec.state === "recording") rec.stop();
+        const elapsed = (Date.now() - started.current) / 1000;
+        setLeft(Math.max(0, Math.ceil(LIMIT - elapsed)));
+        if (elapsed >= STOP_AT && rec.state === "recording") rec.stop();
       }, 200);
     } catch (e) {
       release();
