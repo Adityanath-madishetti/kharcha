@@ -147,6 +147,10 @@ the conversation. Newest day first.
 - **Demo seed:** three months of realistic bills relative to today (Telugu
   slips, Swiggy screenshots, autos by voice, rent via Mark paid, tomatoes
   dearer at Ratnadeep, oil creeping up). `npm run seed:demo`. Tests: 264.
+- **Demo mode (D36):** "Try with sample data" on the sign-in screen makes a
+  private guest account (Supabase anonymous sign-in) and fills it with the
+  demo seed in a few seconds. Guests see a sample-data strip and can leave,
+  which deletes their copy. Tests: 279.
 
 ### Next (Dec 26 — discuss each with the builder before building)
 

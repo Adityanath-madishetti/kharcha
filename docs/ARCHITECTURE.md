@@ -54,7 +54,7 @@ flowchart TB
         proxy["proxy.ts<br/>refreshes the Supabase session on every request,<br/>sends signed-out users to /login"]
         pages["Server pages<br/>/ home: budget, left to spend, still to come, category bars, recent<br/>/knows: what Kharcha knows<br/>/ask: can I afford this?<br/>/analysis: pace, limits, what moved, paid more<br/>/add, /spending, /bills/id, /bills/id/edit<br/>/login, /login/email"]
         client["Client components<br/>add-flow.tsx: choose, reading, error, confirm<br/>receipt-form.tsx: confirm and correct, Show in English<br/>spending-list.tsx: search and category filter<br/>knows-input.tsx, card-editor.tsx, knowledge-item.tsx<br/>voice-button.tsx: record up to 30 s<br/>ask-box.tsx: question, verdict, figures, Hear it<br/>analysis-note.tsx: fetches the note"]
-        authActions["Server actions<br/>app/login/actions.ts<br/>signIn, signUp, signInWithGoogle, signOut"]
+        authActions["Server actions<br/>app/login/actions.ts<br/>signIn, signUp, signInWithGoogle, signOut<br/>tryDemo: anonymous guest + demo seed"]
         callback["Route handler<br/>GET /auth/callback<br/>exchangeCodeForSession"]
         dataActions["Server actions<br/>app/actions.ts<br/>saveReceipt, updateReceipt, deleteReceipt, setBudget<br/>saveKnowledge, updateKnowledge, deleteKnowledge, markPaid, unmarkPaid"]
         parse["Route handler<br/>POST /api/receipts/parse"]
@@ -70,7 +70,7 @@ flowchart TB
     end
 
     subgraph supa["Supabase"]
-        sbAuth["Supabase Auth<br/>Google + email and password"]
+        sbAuth["Supabase Auth<br/>Google, email and password, anonymous guests"]
         db[("Postgres<br/>5 tables, RLS own rows")]
     end
 
@@ -453,7 +453,30 @@ demo seed). Comparisons are the same days of last month; rent, bills and
 Mark-paid bills stay out of pace and "what moved"; each card has a data floor
 and hides below it (D35).
 
-## 8. Planned, not built yet
+## 8. Demo mode
+
+```mermaid
+sequenceDiagram
+    actor V as Visitor
+    participant L as /login
+    participant S as Supabase Auth
+    participant A as tryDemo (server action)
+    participant D as Postgres (as the guest)
+    L->>S: GET /auth/v1/settings (cached 1 min)
+    S-->>L: anonymous_users on → show "Try with sample data"
+    V->>A: tap the button
+    A->>S: signInAnonymously()
+    S-->>A: guest session (cookie)
+    A->>D: insert the demo seed with fresh ids (RLS: own rows)
+    A-->>V: redirect to Home, guest strip shown
+    V->>A: Leave
+    A->>D: delete the guest's rows, then sign out
+```
+
+Each guest is a real Supabase user with no email, so RLS treats them like any
+other account and they never see each other's data (D36).
+
+## 9. Planned, not built yet
 
 Everything dashed below is in `docs/PLAN.md` but **not in the code yet**.
 "Say it" shows as "Coming soon" on the home and Add screens.
@@ -464,7 +487,6 @@ flowchart LR
 
     subgraph planned["Planned"]
         voice["Say it<br/>spoken entry on Add"]
-        demo["Demo mode<br/>seeded account, no sign-up<br/>(seed built: lib/demo-seed.ts)"]
         lang["Language picker<br/>one extra language beside English"]
     end
 
@@ -472,13 +494,12 @@ flowchart LR
     llm2["Sarvam 105B<br/>sarvam-105b (built: Knows you, Ask, Analysis note)"]
 
     app -.-> voice
-    app -.-> demo
     app -.-> lang
     voice -.-> stt
     lang -.-> llm2
 
     classDef todo stroke-dasharray: 5 5,fill:#f6f6f6,color:#555
-    class voice,demo,lang todo
+    class voice,lang todo
 ```
 
 The rule for these when they land: every figure comes from SQL, and Sarvam 105B

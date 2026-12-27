@@ -382,3 +382,23 @@ apps analyse, and what holds up on little data); the rules that came out of it:
 - **Demo seed** (`lib/demo-seed.ts`): three months relative to today,
   deterministic, written so every card has something true to say; applied as
   the signed-in user (`lib/demo-apply.ts`, RLS), `npm run seed:demo`.
+
+### D36 — Demo mode is a private guest copy, not one shared account
+**Dec 28.** D13 planned one seeded account that resets on entry. That breaks as
+soon as two judges are in at once: one's reset wipes the other's work, and a
+shared password would sit in the code. Instead "Try with sample data" signs the
+visitor in as a Supabase **anonymous user** (a real account with no email or
+password; turned on in the dashboard) and copies the demo seed into it.
+- Each guest gets their own copy with fresh ids (`withFreshIds`), so any number
+  can be seeded on one day; RLS ("own rows") keeps guests apart from each other
+  and from real users. All policies use `auth.uid()`, none use `auth.role()`,
+  which anonymous users would pass.
+- The button shows only when `/auth/v1/settings` reports anonymous sign-ins on
+  (`lib/demo-mode.ts`, cached a minute), so turning the setting off hides it.
+- Guests see a "You're exploring sample data" strip on Home and "Guest" in the
+  menu. Leaving deletes their copy, then signs out.
+- Not built: turning a guest into a real account, auto-deleting guests who
+  never leave, and CAPTCHA (it would put a puzzle in front of every judge;
+  Supabase's per-IP limit on anonymous sign-ins stands in). Guests can scan
+  and ask, which spends Sarvam credits, as any new account can.
+
