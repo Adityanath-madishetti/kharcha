@@ -19,11 +19,13 @@ export function AccountMenu({
   name,
   provider,
   initials,
+  guest = false,
 }: {
   email: string;
   name: string;
   provider: string;
   initials: string;
+  guest?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -46,10 +48,10 @@ export function AccountMenu({
             {initials}
           </span>
           <span className="flex min-w-0 flex-col">
-            <span className="truncate text-base font-extrabold">{name || email}</span>
+            <span className="truncate text-base font-extrabold">{guest ? "Guest" : name || email}</span>
             <span className="truncate text-[13px] text-muted-ink">
-              {provider === "google" ? "Signed in with Google" : "Signed in with email"}
-              {name ? ` · ${email}` : ""}
+              {guest ? "Exploring sample data" : provider === "google" ? "Signed in with Google" : "Signed in with email"}
+              {!guest && name ? ` · ${email}` : ""}
             </span>
           </span>
         </div>
@@ -74,7 +76,7 @@ export function AccountMenu({
         <DropdownMenuSeparator className="m-0 border-t-[1.5px] border-dashed border-line bg-transparent" />
         <form action={signOut} className="py-1">
           <DropdownMenuItem asChild className={`${item} w-full text-danger focus:text-danger`}>
-            <button type="submit"><LogOut className="size-[22px] text-danger" />Sign out</button>
+            <button type="submit"><LogOut className="size-[22px] text-danger" />{guest ? "Leave sample data" : "Sign out"}</button>
           </DropdownMenuItem>
         </form>
       </DropdownMenuContent>

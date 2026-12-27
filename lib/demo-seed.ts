@@ -187,3 +187,22 @@ export function buildDemoSeed(today: string): Seed {
     receipts,
   };
 }
+
+// The seed's ids are the same for every account built on a given day, so two
+// guests seeded that day would collide on primary keys. Give one copy its own
+// ids, keeping the Mark-paid links (raw.from_knowledge) pointing at the right
+// commitment.
+export function withFreshIds(seed: Seed, newId: () => string): Seed {
+  const ids = new Map<string, string>();
+  const swap = (id: string) => {
+    if (!ids.has(id)) ids.set(id, newId());
+    return ids.get(id)!;
+  };
+  const knowledge = seed.knowledge.map((k) => ({ ...k, id: swap(k.id) }));
+  const receipts = seed.receipts.map((r) => {
+    const link = r.raw?.from_knowledge;
+    const raw = typeof link === "string" ? { ...r.raw, from_knowledge: swap(link) } : r.raw;
+    return { ...r, id: swap(r.id), raw, items: r.items.map((i) => ({ ...i })) };
+  });
+  return { budgets: seed.budgets.map((b) => ({ ...b })), knowledge, receipts };
+}

@@ -3,6 +3,8 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { supabaseServer } from "@/lib/supabase/server";
+import { applyDemoSeed, clearOwnData } from "@/lib/demo-apply";
+import { todayIST } from "@/lib/dates";
 
 export type AuthState = { error?: string; notice?: string };
 
@@ -60,8 +62,34 @@ export async function signInWithGoogle() {
   redirect(data.url);
 }
 
+// Demo mode: a guest account (Supabase anonymous sign-in) filled with the
+// sample data, so a visitor sees a lived-in khata with no sign-up. Each guest
+// gets a private copy; RLS keeps guests apart from each other and from real users.
+export async function tryDemo() {
+  const supabase = await supabaseServer();
+  const { data: current } = await supabase.auth.getClaims();
+  if (current?.claims?.sub) redirect("/");
+  const { data, error } = await supabase.auth.signInAnonymously();
+  if (error || !data.user) {
+    console.error("demo sign-in failed:", error?.message);
+    redirect("/login?error=demo");
+  }
+  try {
+    await applyDemoSeed(supabase, todayIST());
+  } catch (e) {
+    console.error("demo seed failed:", (e as Error).message);
+    await clearOwnData(supabase, data.user.id);
+    await supabase.auth.signOut();
+    redirect("/login?error=demo");
+  }
+  redirect("/");
+}
+
 export async function signOut() {
   const supabase = await supabaseServer();
+  // A guest's sample copy has no further use once they leave.
+  const { data } = await supabase.auth.getClaims();
+  if (data?.claims?.is_anonymous && data.claims.sub) await clearOwnData(supabase, data.claims.sub);
   await supabase.auth.signOut();
   redirect("/login");
 }

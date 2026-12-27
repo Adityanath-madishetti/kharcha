@@ -1,9 +1,16 @@
+import { redirect } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { Band } from "@/components/kharcha/band";
 import { BackLink, Screen, Soon } from "@/components/kharcha/ui";
+import { currentUserId } from "@/lib/supabase/server";
+import { demoModeAvailable } from "@/lib/demo-mode";
 import { LoginForm } from "../login-form";
+import { DemoButton } from "../demo-button";
 
-export default function EmailLoginPage() {
+export default async function EmailLoginPage() {
+  // Already signed in (a guest included): go straight to the khata.
+  if (await currentUserId()) redirect("/");
+  const demo = await demoModeAvailable();
   return (
     <Screen>
       <Band
@@ -15,9 +22,13 @@ export default function EmailLoginPage() {
         <LoginForm />
         <div className="mt-auto flex flex-col items-center gap-1">
           <span className="text-sm text-muted-ink">Just looking around?</span>
-          <p className="flex min-h-11 items-center gap-1.5 text-base font-bold text-faint-ink">
-            Try with sample data <Soon />
-          </p>
+          {demo ? (
+            <DemoButton />
+          ) : (
+            <p className="flex min-h-11 items-center gap-1.5 text-base font-bold text-faint-ink">
+              Try with sample data <Soon />
+            </p>
+          )}
         </div>
       </main>
     </Screen>

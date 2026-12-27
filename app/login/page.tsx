@@ -5,11 +5,14 @@ import { KHATA_ART } from "@/components/kharcha/khata-art";
 import { Scallop } from "@/components/kharcha/band";
 import { Screen, Soon, btn } from "@/components/kharcha/ui";
 import { currentUserId } from "@/lib/supabase/server";
+import { demoModeAvailable } from "@/lib/demo-mode";
 import { signInWithGoogle } from "./actions";
+import { DemoButton } from "./demo-button";
 
 const ERRORS: Record<string, string> = {
   cancelled: "Google sign-in was cancelled. Try again, or continue with email.",
   google: "Google sign-in didn't work this time. Try again, or continue with email.",
+  demo: "The sample account couldn't be set up just now. Try again, or sign in.",
 };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
@@ -17,6 +20,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   if (await currentUserId()) redirect("/");
   const { error } = await searchParams;
   const message = typeof error === "string" ? ERRORS[error] : undefined;
+  const demo = await demoModeAvailable();
   return (
     <Screen>
       <div className="relative h-[min(470px,52dvh)] flex-none overflow-hidden bg-plum">
@@ -55,9 +59,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             <Mail className="size-[22px]" aria-hidden="true" />
             Continue with email
           </Link>
-          <p className="flex min-h-11 items-center justify-center gap-1.5 text-base font-bold text-faint-ink">
-            Try with sample data <Soon />
-          </p>
+          {demo ? (
+            <DemoButton />
+          ) : (
+            <p className="flex min-h-11 items-center justify-center gap-1.5 text-base font-bold text-faint-ink">
+              Try with sample data <Soon />
+            </p>
+          )}
         </div>
       </main>
     </Screen>

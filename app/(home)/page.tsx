@@ -6,6 +6,7 @@ import { Band } from "@/components/kharcha/band";
 import { BottomNav } from "@/components/kharcha/bottom-nav";
 import { BudgetForm } from "@/components/kharcha/budget-form";
 import { EntryRow } from "@/components/kharcha/entry-row";
+import { GuestStrip } from "@/components/kharcha/guest-strip";
 import { Screen, Soon, inr } from "@/components/kharcha/ui";
 import { effectiveDate, monthName, relativeDay } from "@/lib/dates";
 import { loadHome } from "@/lib/khata";
@@ -20,19 +21,22 @@ export default async function Home() {
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth?.claims?.sub) redirect("/login");
   const email = (auth.claims.email as string) ?? "";
+  // Demo mode: a Supabase anonymous user exploring the sample data.
+  const guest = auth.claims.is_anonymous === true;
   // Display only: user_metadata is user-editable, so it is never used for access.
   const meta = (auth.claims.user_metadata ?? {}) as { full_name?: string; name?: string };
   const name = (meta.full_name || meta.name || "").trim();
   const provider = (auth.claims.app_metadata as { provider?: string } | undefined)?.provider ?? "email";
-  const initials =
-    (name ? name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("") : email.slice(0, 2)).toUpperCase() || "ME";
+  const initials = guest
+    ? "G"
+    : (name ? name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("") : email.slice(0, 2)).toUpperCase() || "ME";
 
   const [h, overcharge, k] = await Promise.all([loadHome(), loadOvercharge(), loadKnowledge()]);
   // What's left after payments still to come and goal set-asides (lib/budget).
   const { left, perDay } = leftToSpend({ budget: h.budget, spent: h.spent, daysLeft: h.month.daysLeft, committed: k.committed, setAside: k.setAside });
   const month = monthName(h.month.start);
   const daysText = `${h.month.daysLeft} day${h.month.daysLeft === 1 ? "" : "s"} left`;
-  const menu = <AccountMenu email={email} name={name} provider={provider} initials={initials} />;
+  const menu = <AccountMenu email={email} name={name} provider={provider} initials={initials} guest={guest} />;
 
   const recent = h.recent.length > 0 && (
     <section aria-label="Recent" className="flex flex-col">
@@ -131,6 +135,7 @@ export default async function Home() {
       </Band>
 
       <main className="flex flex-1 flex-col gap-[22px] px-5 pt-2.5 pb-5">
+        {guest && <GuestStrip />}
         <section aria-label="Add an expense" className="flex flex-col gap-2.5 rounded-[20px] border-2 border-ink bg-white p-3.5 shadow-khata">
           <div className="flex items-baseline justify-between">
             <h2 className="text-[19px] font-extrabold text-plum">Add a kharcha</h2>
