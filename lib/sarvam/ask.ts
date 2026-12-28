@@ -1,7 +1,7 @@
 import "server-only";
 import { safeErrorMessage, sarvam } from "./client";
 import { CHAT_MODEL } from "./chat";
-import { checkAnswer, LANGUAGE_LABEL, plainAnswer, type AnswerLanguage, type AskFacts } from "@/lib/ask";
+import { capBroken, checkAnswer, LANGUAGE_LABEL, plainAnswer, type AnswerLanguage, type AskFacts } from "@/lib/ask";
 
 // Sarvam 105B writes Ask's answer: two or three sentences around figures that
 // were worked out in lib/ask.ts. It never computes. If its reply carries a
@@ -17,11 +17,15 @@ const OPENING = {
   tight: "Yes, but it will be tight",
   over: "Not this month",
   no_budget: "",
+  cap: "You can afford it from your budget, but it breaks a spending limit you set",
 } as const;
+const opening = (f: AskFacts) => OPENING[capBroken(f) ? "cap" : f.verdict];
 
 function factSheet(f: AskFacts): string {
   const lines = [
-    `- the price: ${inr(f.amount)}`,
+    f.times > 1
+      ? `- the total: ${inr(f.amount)} (${inr(f.unit)} a time, ${f.times} times)`
+      : `- the price: ${inr(f.amount)}`,
     `- money you can still spend this month: ${inr(f.left!)}`,
     f.leftAfter! >= 0 ? `- money left after buying it: ${inr(f.leftAfter!)}` : `- how much short you would be: ${inr(f.short!)}`,
     `- days left in the month: ${f.daysLeft}`,
@@ -29,6 +33,12 @@ function factSheet(f: AskFacts): string {
   // The per-day figure before buying only matters when the drop is the point.
   if (f.verdict === "tight" && f.perDay != null) lines.push(`- safe to spend per day before buying it: ${inr(f.perDay)}`);
   if (f.perDayAfter != null) lines.push(`- safe to spend per day after buying it: ${inr(f.perDayAfter)}`);
+  if (f.cap) {
+    const c = f.cap;
+    lines.push(`- a spending limit they set: ${c.label}, ${inr(c.limit)} a month; spent on it so far this month: ${inr(c.spent)}`);
+    if (c.over != null) lines.push(`- this purchase would take that limit over by: ${inr(c.over)}${c.leftBefore <= 0 ? " (the limit is already used up)" : ""}`);
+    else lines.push(`- left in that limit after buying it: ${inr(c.leftAfter)}`);
+  }
   for (const u of f.upcoming) lines.push(`- a payment due this month, already kept aside: ${u.label} ${inr(u.amount)}${u.date ? `, on the ${Number(u.date.slice(8, 10))}` : ""}`);
   for (const g of f.goals) lines.push(`- this month's saving for a goal, already kept aside: ${g.label} ${inr(g.perMonth)}`);
   for (const n of f.notes) lines.push(`- something you told Kharcha: "${n}"`);
@@ -43,12 +53,17 @@ function systemPrompt(lang: AnswerLanguage, f: AskFacts) {
 Rules:
 - Write in ${LANGUAGE_LABEL[lang]}${lang === "en-IN" ? "" : `, in ${LANGUAGE_LABEL[lang]} script, the way people speak it day to day (common English words like phone or EMI are fine)`}.
 - 2 or 3 short sentences, under 50 words. It will be read aloud.
-- The decision is already made. Your first sentence must mean: "${OPENING[f.verdict]}". Do not soften or change it.
+- The decision is already made. Your first sentence must mean: "${opening(f)}". Do not soften or change it.${
+    capBroken(f) ? "\n- Say how far over the limit it goes, using the figure given." : ""
+  }
 - Use only the figures in the facts, written exactly as given, with ₹ and digits. Never calculate, round or invent any other number, date or percentage.
 - Mention only payments, goals and notes that appear in the facts. Never mention rent, EMIs, bills or savings that are not listed.${
     covered
-      ? "\n- Listed payments and goals are already kept aside in the money they can still spend. If you mention one, say it is already kept aside; never suggest they still need to pay or save for it from what is left. Mention a note only if it bears on this purchase, and never tie a figure to it."
+      ? "\n- Listed payments and goals are already kept aside in the money they can still spend. If you mention one, say it is already kept aside; never suggest they still need to pay or save for it from what is left."
       : ""
+  }
+- Notes are things they told Kharcha. Mention one only when it is about this same kind of spending (a note about ordering food bears on food, not on headphones), and never tie a figure to it.${
+    f.times > 1 ? "\n- It is paid several times: mention the total once." : ""
   }
 - Don't copy the English labels from the facts into another language; say it naturally.
 - No lectures, no praise, no advice about their life. Plain and kind.
@@ -61,6 +76,7 @@ Rules:
 function opensRight(text: string, f: AskFacts, lang: AnswerLanguage): boolean {
   if (lang !== "en-IN") return true;
   const first = text.split(/[.!?]/)[0].toLowerCase();
+  if (capBroken(f)) return /limit|cap/.test(text.toLowerCase()) && !/\bnot this month\b|\bcan'?t\b|cannot/.test(first);
   if (f.verdict === "over") return /\bnot\b|\bno\b|\bcan'?t\b|cannot/.test(first);
   if (/\bnot this month\b|\bcan'?t\b|cannot/.test(first)) return false;
   return f.verdict === "tight" ? /tight/.test(first) : !/tight/.test(first);

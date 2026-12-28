@@ -30,7 +30,7 @@ Kinds of card:
 - context: anything else that should shape money advice: events ("a wedding in the family this month"), intentions ("trying to eat out less"), circumstances ("salary comes on the 1st", "I share the flat with 3 friends"). amount, due_day, date and category are all null.
 
 Rules:
-- label: 1 to 4 English words naming the thing ("Rent", "Goa trip", "Groceries", "Salary day"). Always English, whatever language the note is in. For context, a short English summary of the note, up to 8 words.
+- label: 1 to 4 English words naming the thing ("Rent", "Goa trip", "Groceries", "Salary day"). Always English, whatever language the note is in. For context, a short English summary of the note, up to 10 words, that keeps every specific the note gives: how often, how many, how much, which shop or app, from when ("Order from Swiggy only once a week", "No snacks after 10 pm", "Wedding in the family on the 14th"). Never shorten "once a week" to "less".
 - amount: a plain number of rupees. Read words and shorthand in any language: 8k = 8000, 1.5 lakh = 150000, ఎనిమిది వేలు = 8000, बीस हज़ार = 20000. "About 1200" is 1200. If the note gives no amount, use null. Never make one up.
 - One card per fact, at most ${MAX_CARDS}. Don't add a context card that only repeats another card. If the note says nothing worth remembering about money, return an empty list.
 - due_day only when the note names a day. Never fill one in.

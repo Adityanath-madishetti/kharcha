@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { currentUserId } from "@/lib/supabase/server";
 import { loadHome } from "@/lib/khata";
 import { loadKnowledge } from "@/lib/knows";
-import { answerLanguage, askFacts, MAX_QUESTION } from "@/lib/ask";
+import { answerLanguage, askFacts, askTimes, guessCategory, MAX_QUESTION, MAX_TIMES } from "@/lib/ask";
+import { isCategory } from "@/lib/categories";
 import { resolvePrice, userPrice, type Price } from "@/lib/price";
 import { writeAnswer } from "@/lib/sarvam/ask";
 import { readPrice } from "@/lib/sarvam/price";
@@ -35,6 +36,21 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Enter the price as a number, like 3000." }, { status: 400 });
   }
 
+  // How many times it is paid: the user's choice on the card, else what the
+  // question says ("₹120 a day for 4 days"). Never assumed.
+  const timesRaw = body?.times;
+  if (timesRaw !== undefined && timesRaw !== null && !(Number.isInteger(timesRaw) && timesRaw >= 1 && timesRaw <= MAX_TIMES)) {
+    return NextResponse.json({ error: `Pick how many times, from 1 to ${MAX_TIMES}.` }, { status: 400 });
+  }
+  const readTimes = askTimes(question);
+  const times = typeof timesRaw === "number" ? timesRaw : readTimes && "times" in readTimes ? readTimes.times : 1;
+  const daily = typeof timesRaw !== "number" && readTimes != null && "daily" in readTimes;
+  // The category it falls in: the user's choice on the card, else Sarvam's
+  // reading, else keywords. Only used to check a spending cap.
+  if (body?.category != null && !isCategory(body.category)) {
+    return NextResponse.json({ error: "Pick a category from the list." }, { status: 400 });
+  }
+
   // The price reader runs alongside the database reads, so it adds no wait.
   const [home, k, read] = await Promise.all([
     loadHome(),
@@ -57,8 +73,15 @@ export async function POST(req: Request) {
   if (k.failed) {
     return NextResponse.json({ error: "Kharcha couldn't load your payments and goals just now. Try again in a moment." }, { status: 503 });
   }
+  const category = isCategory(body?.category)
+    ? body.category
+    : (read?.category && read.category !== "other" ? read.category : null) ?? guessCategory(question);
   const facts = askFacts({
     amount,
+    times,
+    category,
+    caps: k.rows.filter((r) => r.kind === "target"),
+    spentBy: new Map(home.byCategory.map((c) => [c.key as string, c.amount])),
     budget: home.budget,
     spent: home.spent,
     committed: k.committed,
@@ -66,10 +89,13 @@ export async function POST(req: Request) {
     daysLeft: home.month.daysLeft,
     commitments: k.commitments,
     goals: k.goals,
-    notes: k.rows.filter((r) => r.kind === "context").map((r) => r.label ?? ""),
+    // The label and the user's own words, so details like "once a week" reach the answer.
+    notes: k.rows
+      .filter((r) => r.kind === "context")
+      .map((r) => (r.raw_text && r.raw_text.trim() !== (r.label ?? "").trim() ? `${r.label ?? ""} (in their words: ${r.raw_text.trim().slice(0, 160)})` : r.label ?? "")),
   });
   const lang = answerLanguage(question, spoken);
   const { text, fromModel } = await writeAnswer(question, facts, lang);
   // The fallback answer is English: say so, so it is read in an English voice.
-  return NextResponse.json({ question, lang: fromModel ? lang : "en-IN", facts, answer: text, fromModel, price });
+  return NextResponse.json({ question, lang: fromModel ? lang : "en-IN", facts, answer: text, fromModel, price, daily });
 }

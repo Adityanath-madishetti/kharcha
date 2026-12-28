@@ -4,6 +4,7 @@
 // them, and checkAnswer() refuses a reply carrying any number not given here.
 
 import type { CommitmentStatus, GoalPlan } from "./knowledge";
+import { categoryLabel, type CategoryKey } from "./categories";
 
 export const MAX_QUESTION = 300;
 
@@ -26,6 +27,9 @@ const MULTIPLIERS: [RegExp, number][] = [
   [/^(crores?\b|కోటి|करोड़|करोड|கோடி|ಕೋಟಿ|കോടി)/i, 10000000],
 ];
 
+// Words after a figure that make it a count, not money: "for 4 days", "3 times".
+const COUNT_UNIT = /^\s*(days?\b|weeks?\b|months?\b|times\b|రోజు|రోజుల|వారా|సార్లు|दिन|हफ़्त|हफ्त|बार\b)/i;
+
 const MONEY_BEFORE = /(₹|rs\.?|inr)\s*$/i;
 const MONEY_AFTER = /^(rupees?\b|rs\b|₹|రూపాయ|रुपय|रुपए|रुपये|ரூபாய்|ರೂಪಾಯ|രൂപ)/i;
 
@@ -44,6 +48,7 @@ export function askAmount(question: string): number | null {
   for (let m; (m = re.exec(s)); ) {
     const after = s.slice(m.index + m[0].length);
     if (/^(st|nd|rd|th)\b/i.test(after) || /^వ/.test(after)) continue;
+    if (COUNT_UNIT.test(after)) continue; // "4 days", "3 times": a count, not a price
     let n = Number(m[1].replace(/,/g, ""));
     if (!Number.isFinite(n)) continue;
     const rest = after.replace(/^\s+/, "");
@@ -93,13 +98,79 @@ export const LANGUAGE_LABEL: Record<AnswerLanguage, string> = {
   "bn-IN": "Bengali", "gu-IN": "Gujarati", "mr-IN": "Marathi", "pa-IN": "Punjabi", "od-IN": "Odia",
 };
 
+// ---------- how many times ("₹120 a day for 4 days") ----------
+
+const PER_DAY = /(\ba day\b|\bper day\b|\beach day\b|\bevery day\b|\bdaily\b|\/day\b|రోజుకు|రోజూ|ప్రతి\s?రోజు|रोज़|रोज\b|रोजाना|हर दिन|प्रतिदिन)/i;
+const COUNT_WORDS: Record<string, number> = {
+  two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, fifteen: 15, twenty: 20, thirty: 30,
+  రెండు: 2, మూడు: 3, నాలుగు: 4, ఐదు: 5, ఆరు: 6, ఏడు: 7, ఎనిమిది: 8, తొమ్మిది: 9, పది: 10, పదిహేను: 15,
+  दो: 2, तीन: 3, चार: 4, पांच: 5, पाँच: 5, छह: 6, सात: 7, आठ: 8, नौ: 9, दस: 10, पंद्रह: 15,
+};
+const DAYS_COUNT = new RegExp(`(\\d+|${Object.keys(COUNT_WORDS).join("|")})\\s*(days?\\b|రోజులు|రోజుల|రోజు|दिन)`, "i");
+const A_WEEK = /(\ba week\b|\bone week\b|\b1 week\b|\bthis week\b|ఒక వారం|ఈ వారం|एक हफ़्ते|एक हफ्ते|इस हफ़्ते|इस हफ्ते)/i;
+
+export const MAX_TIMES = 31;
+
+// A price paid every day for a number of days. Pure pattern reading of what
+// the user wrote, never a guess: "a day" with a count of days gives that
+// count; "a day" alone gives daily (the card then offers the rest of the
+// month as a choice, it doesn't assume it).
+export function askTimes(question: string): { times: number; quote: string } | { daily: true } | null {
+  const s = asciiDigits(question);
+  if (!PER_DAY.test(s)) return null;
+  const m = s.match(DAYS_COUNT);
+  if (m) {
+    const n = /^\d+$/.test(m[1]) ? Number(m[1]) : COUNT_WORDS[m[1].toLowerCase()];
+    if (n >= 2 && n <= MAX_TIMES) return { times: n, quote: m[0] };
+    if (n === 1) return null;
+  }
+  const w = s.match(A_WEEK);
+  if (w) return { times: 7, quote: w[0] };
+  return { daily: true };
+}
+
+// ---------- which category the purchase falls in ----------
+
+// A fallback for when Sarvam's reading gives no category. First match wins.
+const CATEGORY_WORDS: [CategoryKey, RegExp][] = [
+  ["dining", /(\b(swiggy|zomato|biryani|restaurant|hotel|lunch|dinner|breakfast|tiffin|food|pizza|burger|dosa|idli|chai|coffee|eat(ing)? out|order(ing)? in|takeaway|cafe)\b|స్విగ్గీ|జొమాటో|బిర్యానీ|హోటల్|భోజనం|టిఫిన్|టీ|కాఫీ|स्विगी|ज़ोमैटो|जोमैटो|बिरयानी|होटल|खाना|नाश्ता|चाय)/i],
+  ["vegetables", /(\b(vegetables?|veggies|tomato(es)?|onions?|fruits?|bananas?|sabzi)\b|కూరగాయ|టమాటా|ఉల్లి|పండ్లు|सब्ज़ी|सब्जी|टमाटर|प्याज|फल)/i],
+  ["groceries", /(\b(groceries|grocery|kirana|rice|dal|atta|oil|milk|sugar|blinkit|zepto|bigbasket|dmart)\b|కిరాణా|బియ్యం|పప్పు|నూనె|పాలు|किराना|चावल|दाल|आटा|दूध)/i],
+  ["transport", /(\b(auto|cab|uber|ola|rapido|bus|metro|train|flight|taxi)\b|ఆటో|క్యాబ్|బస్|ఆటో|ऑटो|कैब|बस|मेट्रो|ट्रेन)/i],
+  ["fuel", /(\b(petrol|diesel|fuel|cng)\b|పెట్రోల్|డీజిల్|पेट्रोल|डीज़ल)/i],
+  ["entertainment", /(\b(movie|film|cinema|netflix|prime|hotstar|concert|game|show|tickets?)\b|సినిమా|ఫిల్మ్|फ़िल्म|फिल्म|सिनेमा)/i],
+  ["health", /(\b(medicines?|doctor|hospital|tablets?|pharmacy|clinic)\b|మందులు|డాక్టర్|दवा|डॉक्टर)/i],
+  ["education", /(\b(books?|course|fees|class|tuition|exam)\b|పుస్తకాలు|ఫీజు|किताब|फीस)/i],
+  ["shopping", /(\b(shirt|shoes|headphones|earphones|phone|laptop|watch|clothes|dress|jeans|bag|saree|kurta|amazon|flipkart|myntra|gift)\b|షూస్|ఫోన్|బట్టలు|చీర|ల్యాప్‌టాప్|फ़ोन|फोन|जूते|कपड़े|साड़ी)/i],
+];
+
+export function guessCategory(question: string): CategoryKey | null {
+  for (const [key, re] of CATEGORY_WORDS) if (re.test(question)) return key;
+  return null;
+}
+
 // ---------- the facts and the verdict ----------
 
 export type Verdict = "fine" | "tight" | "over" | "no_budget";
 
+// The spending cap the purchase falls under, when the user set one.
+export type CapFacts = {
+  label: string; // the cap's name, e.g. "Eating out"
+  category: string; // category key
+  limit: number;
+  spent: number; // spent in that category this month
+  leftBefore: number; // limit − spent (negative when already over)
+  leftAfter: number; // after this purchase
+  over: number | null; // how far past the cap this purchase takes it, when it does
+};
+
 export type AskFacts = {
   verdict: Verdict;
-  amount: number;
+  amount: number; // the total being asked about (unit × times)
+  unit: number; // the price once
+  times: number; // how many times it is paid (1 unless "a day for N days")
+  category: string | null; // which category it falls in, if known
+  cap: CapFacts | null;
   left: number | null; // left to spend now (after payments still due and goal set-asides)
   leftAfter: number | null; // left after this purchase
   short: number | null; // how far over, when leftAfter < 0
@@ -108,7 +179,7 @@ export type AskFacts = {
   daysLeft: number;
   upcoming: { label: string; amount: number; date: string | null }[]; // still to pay this month
   goals: { label: string; perMonth: number }[]; // set aside this month
-  notes: string[]; // "keep in mind" cards
+  notes: string[]; // "keep in mind" cards, with the user's own words
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -116,7 +187,11 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 // tight: affordable, but the daily allowance for the rest of the month drops
 // below half of what it is now.
 export function askFacts(input: {
-  amount: number;
+  amount: number; // the price once
+  times?: number;
+  category?: string | null;
+  caps?: { label: string | null; category: string | null; amount: number | null }[];
+  spentBy?: Map<string, number>;
   budget: number | null;
   spent: number;
   committed: number;
@@ -126,12 +201,34 @@ export function askFacts(input: {
   goals: GoalPlan[];
   notes: string[];
 }): AskFacts {
-  const { amount, budget, daysLeft } = input;
+  const { budget, daysLeft } = input;
+  const times = Math.max(1, Math.min(MAX_TIMES, Math.round(input.times ?? 1)));
+  const unit = round2(input.amount);
+  const amount = round2(unit * times);
+  const category = input.category ?? null;
+  const capRow = category ? input.caps?.find((c) => c.category === category && c.amount != null && c.amount > 0) : undefined;
+  let cap: CapFacts | null = null;
+  if (capRow) {
+    const limit = Number(capRow.amount);
+    const spent = round2(input.spentBy?.get(category!) ?? 0);
+    const leftBefore = round2(limit - spent);
+    const leftAfter = round2(leftBefore - amount);
+    cap = { label: capRow.label || categoryLabel(category), category: category!, limit, spent, leftBefore, leftAfter, over: leftAfter < 0 ? round2(-leftAfter) : null };
+  }
+  const base = { amount, unit, times, category, cap };
   const upcoming = input.commitments.filter((c) => c.counts).map((c) => ({ label: c.label, amount: c.amount, date: c.dueDate }));
   const goals = input.goals.filter((g) => g.counts && g.perMonth).map((g) => ({ label: g.label, perMonth: g.perMonth! }));
-  const notes = input.notes.filter(Boolean).slice(0, 5);
+  // A note about one kind of spending ("Swiggy once a week") only reaches an
+  // answer about that kind; a general one ("wedding this month") reaches all.
+  const notes = input.notes
+    .filter(Boolean)
+    .filter((n) => {
+      const about = guessCategory(n);
+      return about == null || about === (input.category ?? null);
+    })
+    .slice(0, 5);
   if (budget == null) {
-    return { verdict: "no_budget", amount, left: null, leftAfter: null, short: null, perDay: null, perDayAfter: null, daysLeft, upcoming, goals, notes };
+    return { verdict: "no_budget", ...base, left: null, leftAfter: null, short: null, perDay: null, perDayAfter: null, daysLeft, upcoming, goals, notes };
   }
   const left = round2(budget - input.spent - input.committed - input.setAside);
   const leftAfter = round2(left - amount);
@@ -139,7 +236,7 @@ export function askFacts(input: {
   const perDayAfter = leftAfter > 0 && daysLeft > 0 ? Math.floor(leftAfter / daysLeft) : null;
   const verdict: Verdict =
     leftAfter < 0 ? "over" : perDay != null && (perDayAfter ?? 0) < perDay / 2 ? "tight" : "fine";
-  return { verdict, amount, left, leftAfter, short: leftAfter < 0 ? round2(-leftAfter) : null, perDay, perDayAfter, daysLeft, upcoming, goals, notes };
+  return { verdict, ...base, left, leftAfter, short: leftAfter < 0 ? round2(-leftAfter) : null, perDay, perDayAfter, daysLeft, upcoming, goals, notes };
 }
 
 // ---------- keeping 105B honest ----------
@@ -153,6 +250,8 @@ export function allowedNumbers(f: AskFacts): Set<number> {
     out.add(Math.round(Math.abs(n)));
   };
   [f.amount, f.left, f.leftAfter, f.short, f.perDay, f.perDayAfter, f.daysLeft].forEach(add);
+  if (f.times > 1) [f.unit, f.times].forEach(add);
+  if (f.cap) [f.cap.limit, f.cap.spent, f.cap.leftBefore, f.cap.leftAfter, f.cap.over].forEach(add);
   for (const u of f.upcoming) {
     add(u.amount);
     if (u.date) add(Number(u.date.slice(8, 10)));
@@ -179,15 +278,33 @@ export function checkAnswer(text: string, f: AskFacts): boolean {
 
 const inr = (n: number) => "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 
+// Affordable overall, but past the cap the user set for that category.
+export const capBroken = (f: AskFacts) => f.verdict !== "over" && f.verdict !== "no_budget" && f.cap?.over != null;
+
+function capLine(f: AskFacts): string {
+  const c = f.cap;
+  if (!c) return "";
+  if (c.over != null) {
+    return c.leftBefore <= 0
+      ? ` Your ${c.label} limit of ${inr(c.limit)} is already used up, and this adds ${inr(f.amount)} more.`
+      : ` It would take your ${c.label} limit of ${inr(c.limit)} ${inr(c.over)} over.`;
+  }
+  return ` It stays inside your ${c.label} limit, with ${inr(c.leftAfter)} of it left.`;
+}
+
 export function plainAnswer(f: AskFacts): string {
   if (f.verdict === "no_budget") return "Set this month's budget on Home first, and Kharcha can answer that.";
+  const what = f.times > 1 ? `${inr(f.unit)} × ${f.times} (${inr(f.amount)})` : inr(f.amount);
+  if (capBroken(f)) {
+    return `You can afford it, but it breaks a limit you set.${capLine(f)} After ${what} you'd have ${inr(f.leftAfter!)} left to spend for the month.`;
+  }
   const due = f.upcoming[0];
   const dueBit = due ? ` ${due.label} (${inr(due.amount)}) is already taken out.` : "";
   if (f.verdict === "over") {
-    return `Not this month. You have ${inr(f.left!)} left to spend, so ${inr(f.amount)} would leave you ${inr(f.short!)} short.${dueBit}`;
+    return `Not this month. You have ${inr(f.left!)} left to spend, so ${what} would leave you ${inr(f.short!)} short.${dueBit}`;
   }
   if (f.verdict === "tight") {
-    return `You can, but it's tight. It leaves ${inr(f.leftAfter!)}, about ${inr(f.perDayAfter ?? 0)} a day for the ${f.daysLeft} days left.${dueBit}`;
+    return `You can, but it's tight. ${f.times > 1 ? what : "It"} leaves ${inr(f.leftAfter!)}, about ${inr(f.perDayAfter ?? 0)} a day for the ${f.daysLeft} days left.${capLine(f)}${dueBit}`;
   }
-  return `Yes. After ${inr(f.amount)} you'd still have ${inr(f.leftAfter!)}${f.perDayAfter != null ? `, about ${inr(f.perDayAfter)} a day for the ${f.daysLeft} days left` : ""}.${dueBit}`;
+  return `Yes. After ${what} you'd still have ${inr(f.leftAfter!)}${f.perDayAfter != null ? `, about ${inr(f.perDayAfter)} a day for the ${f.daysLeft} days left` : ""}.${capLine(f)}${dueBit}`;
 }

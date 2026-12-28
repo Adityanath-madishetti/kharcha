@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowedNumbers, answerLanguage, askAmount, askFacts, asciiDigits, checkAnswer, numbersIn, plainAnswer } from "@/lib/ask";
+import { allowedNumbers, answerLanguage, askAmount, askFacts, askTimes, asciiDigits, capBroken, checkAnswer, guessCategory, numbersIn, plainAnswer } from "@/lib/ask";
 import type { CommitmentStatus, GoalPlan } from "@/lib/knowledge";
 
 const rent: CommitmentStatus = { id: "r", label: "House Rent", amount: 8000, category: "rent", monthly: true, counts: true, paid: false, dueDate: "2026-12-30", overdue: false, nextDate: null };
@@ -126,5 +126,99 @@ describe("plainAnswer", () => {
       const f = askFacts({ ...base, amount });
       expect(checkAnswer(plainAnswer(f), f)).toBe(true);
     }
+  });
+});
+
+// The review's cases, on the demo seed's figures (Dec 28): ₹522 left, 4 days,
+// Eating out cap ₹3,000 with ₹2,852 spent.
+const demo = { budget: 23000, spent: 18478, committed: 0, setAside: 4000, daysLeft: 4, commitments: [], goals: [], notes: [] };
+const caps = [{ label: "Eating out", category: "dining", amount: 3000 }, { label: "Groceries", category: "groceries", amount: 4000 }];
+const spentBy = new Map([["dining", 2852], ["groceries", 1900]]);
+
+describe("askFacts with a spending cap", () => {
+  it("₹289 biryani: affordable overall, but ₹141 past the Eating out limit", () => {
+    const f = askFacts({ ...demo, amount: 289, category: "dining", caps, spentBy });
+    expect(f.leftAfter).toBe(233);
+    expect(f.cap).toEqual({ label: "Eating out", category: "dining", limit: 3000, spent: 2852, leftBefore: 148, leftAfter: -141, over: 141 });
+    expect(capBroken(f)).toBe(true);
+    expect(plainAnswer(f)).toMatch(/breaks a limit.*₹141 over/);
+    expect(allowedNumbers(f).has(141)).toBe(true);
+    expect(allowedNumbers(f).has(148)).toBe(true);
+  });
+  it("inside the cap says what's left of it", () => {
+    const f = askFacts({ ...demo, amount: 100, category: "dining", caps, spentBy });
+    expect(capBroken(f)).toBe(false);
+    expect(f.cap?.leftAfter).toBe(48);
+    expect(plainAnswer(f)).toMatch(/inside your Eating out limit, with ₹48/);
+  });
+  it("a cap already used up is said plainly", () => {
+    const f = askFacts({ ...demo, amount: 50, category: "dining", caps, spentBy: new Map([["dining", 3100]]) });
+    expect(f.cap?.over).toBe(150);
+    expect(plainAnswer(f)).toMatch(/already used up/);
+  });
+  it("no cap for the category, or no category → no cap facts", () => {
+    expect(askFacts({ ...demo, amount: 100, category: "shopping", caps, spentBy }).cap).toBeNull();
+    expect(askFacts({ ...demo, amount: 100, category: null, caps, spentBy }).cap).toBeNull();
+  });
+  it("over budget stays 'Not this month', not the cap opening", () => {
+    const f = askFacts({ ...demo, amount: 600, category: "dining", caps, spentBy });
+    expect(f.verdict).toBe("over");
+    expect(capBroken(f)).toBe(false);
+  });
+});
+
+describe("repeated payments", () => {
+  it("₹120 a day for 4 days → ₹480, ₹42 left", () => {
+    const t = askTimes("Can I afford ₹120 a day for lunch for the next four days?");
+    expect(t).toEqual({ times: 4, quote: "four days" });
+    const f = askFacts({ ...demo, amount: 120, times: 4 });
+    expect(f.amount).toBe(480);
+    expect(f.unit).toBe(120);
+    expect(f.leftAfter).toBe(42);
+    expect(plainAnswer(f)).toMatch(/₹120 × 4 \(₹480\)/);
+    expect(allowedNumbers(f).has(120)).toBe(true);
+  });
+  it("reads counts in Telugu and Hindi, and 'a week'", () => {
+    expect(askTimes("రోజుకు 100 చొప్పున 5 రోజులు భోజనం")).toEqual({ times: 5, quote: "5 రోజులు" });
+    expect(askTimes("रोज़ 80 रुपये तीन दिन")).toEqual({ times: 3, quote: "तीन दिन" });
+    expect(askTimes("₹60 a day for a week on chai")).toEqual({ times: 7, quote: "a week" });
+  });
+  it("'a day' with no count is daily, never assumed", () => {
+    expect(askTimes("Can I spend 150 a day on lunch?")).toEqual({ daily: true });
+  });
+  it("no per-day words → null, even with a count of days", () => {
+    expect(askTimes("Can I buy a ₹500 shirt in 3 days?")).toBeNull();
+    expect(askTimes("Can I afford ₹3,000 headphones?")).toBeNull();
+  });
+  it("the price isn't mistaken for the count, or the count for the price", () => {
+    expect(askAmount("120 a day for 15 days")).toBe(120);
+    expect(askAmount("₹120 a day for the next 4 days")).toBe(120);
+    expect(askAmount("can I order 3 times this week for 250")).toBe(250);
+  });
+  it("times is clamped to 1..31", () => {
+    expect(askFacts({ ...demo, amount: 10, times: 99 }).times).toBe(31);
+    expect(askFacts({ ...demo, amount: 10, times: 0 }).times).toBe(1);
+  });
+});
+
+describe("guessCategory", () => {
+  it.each([
+    ["ఈ రోజు స్విగ్గీలో ₹289కి బిర్యానీ ఆర్డర్ చేయొచ్చా?", "dining"],
+    ["Can I spend ₹289 on dining out tonight?".replace("dining out", "eating out"), "dining"],
+    ["Can I afford ₹3,000 headphones?", "shopping"],
+    ["kya main 2000 ka phone le sakta hoon", "shopping"],
+    ["₹400 for petrol", "fuel"],
+    ["auto to office 120", "transport"],
+    ["movie tickets 600", "entertainment"],
+  ])("%s → %s", (q, cat) => expect(guessCategory(q)).toBe(cat));
+  it("nothing recognisable → null", () => expect(guessCategory("can I spend 500?")).toBeNull());
+});
+
+describe("notes reach only answers they bear on", () => {
+  const notes = ["Order from Swiggy only once a week", "Wedding in the family this month"];
+  it("a food note reaches a food question, a general note reaches all", () => {
+    expect(askFacts({ ...demo, amount: 289, category: "dining", notes }).notes).toEqual(notes);
+    expect(askFacts({ ...demo, amount: 3000, category: "shopping", notes }).notes).toEqual(["Wedding in the family this month"]);
+    expect(askFacts({ ...demo, amount: 500, category: null, notes }).notes).toEqual(["Wedding in the family this month"]);
   });
 });

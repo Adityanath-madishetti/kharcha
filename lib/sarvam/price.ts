@@ -3,6 +3,7 @@ import { safeErrorMessage, sarvam } from "./client";
 import { CHAT_MODEL } from "./chat";
 import { jsonObject } from "@/lib/knowledge";
 import type { ModelReading } from "@/lib/price";
+import { CATEGORIES, isCategory, type CategoryKey } from "@/lib/categories";
 
 // Sarvam 105B reads which figure in an Ask question is the price, and must
 // quote the words it read it from. Its reading is only a proposal:
@@ -18,31 +19,34 @@ import type { ModelReading } from "@/lib/price";
 const SYSTEM = `You find the price in a question someone asks before buying something. The question may be in any Indian language, English, or a mix.
 
 Reply with one JSON object only:
-{"amount": number or null, "quote": "the exact words from the question that state the price"}
+{"amount": number or null, "quote": "the exact words from the question that state the price", "category": one of the category keys below, or null}
 
 Rules:
 - The price is what the thing they want to buy costs. If they also mention money they have, a balance, a salary or a date, ignore those.
 - "quote" must be copied character for character from the question: the figure and any scale or currency word next to it (₹2,000 / 3k / 20 వేలు / two thousand / 1.5 lakh). Do not translate, reformat or add anything.
 - "amount" is the price in rupees as a plain number: k = 1000, thousand = 1000, lakh = 100000, crore = 10000000; number words count (మూడు వేలు = 3000, दो हज़ार = 2000).
-- If there is no price, or you are not sure which figure is the price, reply {"amount": null, "quote": ""}.`;
+- If something is paid every day ("120 a day for 4 days"), the price is the amount paid once (120).
+- If there is no price, or you are not sure which figure is the price, use {"amount": null, "quote": ""}.
+- "category": what kind of spending the thing is, from these keys: ${CATEGORIES.map((c) => `${c.key} (${c.hint})`).join("; ")}. Food ordered in or eaten out is dining. null if you can't tell.`;
 
 const EXAMPLES: [string, ModelReading][] = [
-  ["Can I afford ₹3,000 headphones?", { amount: 3000, quote: "₹3,000" }],
-  ["kya main 2000 ka phone le sakta hoon", { amount: 2000, quote: "2000" }],
-  ["I have ₹10,000 left, can I buy a ₹500 shirt?", { amount: 500, quote: "₹500" }],
-  ["ఈ నెల మూడు వేలు పెట్టి షూస్ కొనచ్చా?", { amount: 3000, quote: "మూడు వేలు" }],
-  ["salary comes on the 5th, can I get a new phone?", { amount: null, quote: "" }],
+  ["Can I afford ₹3,000 headphones?", { amount: 3000, quote: "₹3,000", category: "shopping" }],
+  ["kya main 2000 ka phone le sakta hoon", { amount: 2000, quote: "2000", category: "shopping" }],
+  ["I have ₹10,000 left, can I buy a ₹500 shirt?", { amount: 500, quote: "₹500", category: "shopping" }],
+  ["ఈ నెల మూడు వేలు పెట్టి షూస్ కొనచ్చా?", { amount: 3000, quote: "మూడు వేలు", category: "shopping" }],
+  ["Can I spend 150 a day on lunch for the next 5 days?", { amount: 150, quote: "150", category: "dining" }],
+  ["salary comes on the 5th, can I get a new phone?", { amount: null, quote: "", category: "shopping" }],
 ];
 
 const TIMEOUT_MS = 3000;
 
-export async function readPrice(question: string): Promise<{ reading: ModelReading | null; ran: boolean }> {
+export async function readPrice(question: string): Promise<{ reading: ModelReading | null; ran: boolean; category: CategoryKey | null }> {
   const call = sarvam().chat.completions(
     {
       model: CHAT_MODEL,
       reasoning_effort: null as never, // thinking off (D33)
       temperature: 0,
-      max_tokens: 120,
+      max_tokens: 160,
       messages: [
         { role: "system", content: SYSTEM },
         ...EXAMPLES.flatMap(([q, a]) => [
@@ -60,13 +64,14 @@ export async function readPrice(question: string): Promise<{ reading: ModelReadi
       new Promise<never>((_, reject) => setTimeout(() => reject(new Error("price read timed out")), TIMEOUT_MS + 200)),
     ]);
     const obj = jsonObject(res.choices?.[0]?.message?.content ?? "");
-    if (!obj) return { reading: null, ran: false };
+    if (!obj) return { reading: null, ran: false, category: null };
     const amount = typeof obj.amount === "number" ? obj.amount : typeof obj.amount === "string" && obj.amount.trim() ? Number(obj.amount) : null;
     const quote = typeof obj.quote === "string" ? obj.quote : "";
-    return { reading: { amount: amount != null && Number.isFinite(amount) ? amount : null, quote }, ran: true };
+    const category = isCategory(obj.category) ? obj.category : null;
+    return { reading: { amount: amount != null && Number.isFinite(amount) ? amount : null, quote }, ran: true, category };
   } catch (err) {
     call.catch(() => {}); // don't leave an unhandled rejection behind
     console.warn("price read failed:", safeErrorMessage(err));
-    return { reading: null, ran: false };
+    return { reading: null, ran: false, category: null };
   }
 }

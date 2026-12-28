@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { MessageCircleQuestion, Pause, Pencil, Volume2 } from "lucide-react";
 import type { AnswerLanguage, AskFacts } from "@/lib/ask";
-import { MAX_QUESTION } from "@/lib/ask";
+import { capBroken, MAX_QUESTION } from "@/lib/ask";
+import { CATEGORIES } from "@/lib/categories";
 import type { Price } from "@/lib/price";
 import { parseRupees } from "@/lib/budget";
 import { VoiceButton } from "./voice-button";
@@ -18,13 +19,15 @@ import { btn, inr } from "./ui";
 
 const EXAMPLES = ["Can I afford ₹3,000 headphones?", "ఈ నెల 2000 పెట్టి షూస్ కొనచ్చా?", "क्या मैं 5000 का फ़ोन ले सकता हूँ?"];
 
-type Result = { question: string; lang: AnswerLanguage; facts: AskFacts; answer: string; fromModel: boolean; price: Price };
+type Result = { question: string; lang: AnswerLanguage; facts: AskFacts; answer: string; fromModel: boolean; price: Price; daily?: boolean };
+type Extra = { times?: number; category?: string | null };
 
 const VERDICT = {
   fine: { label: "Yes", cls: "bg-mint text-mint-ink" },
   tight: { label: "Yes, but it's tight", cls: "bg-notice text-notice-ink" },
   over: { label: "Not this month", cls: "bg-danger text-white" },
   no_budget: { label: "Set a budget first", cls: "bg-sand text-ink" },
+  cap: { label: "Yes, but over your limit", cls: "bg-notice text-notice-ink" },
 } as const;
 
 const dayMonth = (iso: string) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
@@ -44,7 +47,7 @@ export function AskBox() {
   useEffect(() => () => player.current?.pause(), []);
 
   // amount: a price the user typed or picked, which replaces Kharcha's reading.
-  async function ask(q = question, language: string | null = spokenIn.current, amount?: number) {
+  async function ask(q = question, language: string | null = spokenIn.current, amount?: number, extra: Extra = {}) {
     const text = q.trim();
     if (!text || asking) return;
     spokenIn.current = language;
@@ -58,7 +61,7 @@ export function AskBox() {
     player.current = null;
     setAudio("none");
     try {
-      const res = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: text, language, amount }) });
+      const res = await fetch("/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: text, language, amount, ...extra }) });
       const body = await res.json().catch(() => null);
       if (res.status === 422 && body?.needsAmount) {
         setMissing({ suggestion: typeof body.suggestion === "number" ? body.suggestion : null });
@@ -103,7 +106,13 @@ export function AskBox() {
 
   if (result) {
     const f = result.facts;
-    const v = VERDICT[f.verdict];
+    const v = VERDICT[capBroken(f) ? "cap" : f.verdict];
+    // Ask again with one thing changed, keeping the user's other choices.
+    const reask = (patch: { amount?: number } & Extra) =>
+      ask(result.question, spokenIn.current, patch.amount ?? (result.price.source === "user" ? f.unit : undefined), {
+        times: patch.times ?? f.times,
+        category: patch.category !== undefined ? patch.category : f.category,
+      });
     return (
       <section aria-label="Kharcha's answer" className="flex flex-col gap-3">
         <p className="text-[15px] leading-snug text-muted-ink">
@@ -118,7 +127,15 @@ export function AskBox() {
               {audio === "loading" ? "Getting the voice…" : audio === "playing" ? "Pause" : "Hear it"}
             </button>
           )}
-          <PriceNote price={result.price} amount={f.amount} onPick={(n) => ask(result.question, spokenIn.current, n)} />
+          <PriceNote price={result.price} amount={f.unit} onPick={(n) => reask({ amount: n })} />
+          {result.daily && f.times === 1 && f.daysLeft > 1 && f.verdict !== "no_budget" && (
+            <div className="flex flex-col gap-2 rounded-[12px] bg-notice px-3 py-2.5 text-[14px] leading-snug text-notice-ink">
+              <p>That sounds like every day. Kharcha checked it once.</p>
+              <button type="button" onClick={() => reask({ times: f.daysLeft })} className="self-start rounded-full border-2 border-notice-ink/60 bg-white px-3 py-1 font-extrabold hover:border-notice-ink">
+                Every day for the {f.daysLeft} days left ({inr(f.unit)} × {f.daysLeft})
+              </button>
+            </div>
+          )}
           {f.verdict === "no_budget" ? (
             <Link href="/" className={btn.outline}>Set this month&apos;s budget</Link>
           ) : (
@@ -131,9 +148,40 @@ export function AskBox() {
                   aria-label={`Price ${inr(f.amount)}. Change it`}
                   className="inline-flex min-h-9 items-center gap-1.5 rounded-full border-[1.5px] border-edge px-2.5 font-bold tabular-nums hover:border-ink"
                 >
-                  {inr(f.amount)} <Pencil className="size-3.5 text-plum" aria-hidden="true" />
+                  {inr(f.unit)} <Pencil className="size-3.5 text-plum" aria-hidden="true" />
                 </button>
               </dd>
+              {f.times > 1 && (
+                <>
+                  <dt className="self-center text-muted-ink">{f.times} times</dt>
+                  <dd className="flex items-center justify-end gap-2 text-right font-bold tabular-nums">
+                    <button type="button" onClick={() => reask({ times: 1 })} className="text-[13px] font-bold text-plum underline underline-offset-2">Just once</button>
+                    {inr(f.amount)}
+                  </dd>
+                </>
+              )}
+              <dt className="self-center text-muted-ink"><label htmlFor="ask-cat">Counted as</label></dt>
+              <dd className="text-right">
+                <select
+                  id="ask-cat"
+                  value={f.category ?? ""}
+                  onChange={(e) => reask({ category: e.target.value || null })}
+                  className="min-h-9 max-w-[11rem] rounded-full border-[1.5px] border-edge bg-white px-2.5 text-[15px] font-bold text-ink hover:border-ink"
+                >
+                  {!f.category && <option value="">Not sure</option>}
+                  {CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+                </select>
+              </dd>
+              {f.cap && (
+                <>
+                  <dt className="text-muted-ink">{f.cap.label} limit {inr(f.cap.limit)}</dt>
+                  <dd className="text-right font-bold tabular-nums">
+                    {f.cap.leftBefore < 0 ? <span className="text-danger">{inr(-f.cap.leftBefore)} over</span> : <>{inr(f.cap.leftBefore)} left</>}{" "}
+                    <span className="text-faint-ink">→</span>{" "}
+                    {f.cap.over != null ? <span className="text-danger">{inr(f.cap.over)} over</span> : <>{inr(f.cap.leftAfter)} left</>}
+                  </dd>
+                </>
+              )}
               <dt className="text-muted-ink">Left to spend</dt>
               <dd className="text-right font-bold tabular-nums">
                 {inr(f.left)} <span className="text-faint-ink">→</span>{" "}
@@ -161,7 +209,7 @@ export function AskBox() {
             </dl>
           )}
           {editing && (
-            <PriceInput label="The right price" initial={f.amount} onSubmit={(n) => ask(result.question, spokenIn.current, n)} onCancel={() => setEditing(false)} />
+            <PriceInput label="The right price" initial={f.unit} onSubmit={(n) => reask({ amount: n })} onCancel={() => setEditing(false)} />
           )}
           <p className="text-[12px] text-faint-ink">
             Figures from your khata and Knows you.{result.fromModel ? " Sarvam 105B wrote the words." : ""}

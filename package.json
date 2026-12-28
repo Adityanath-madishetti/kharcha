@@ -15,7 +15,8 @@
     "try:ask": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-ask.ts",
     "try:price": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-price.ts",
     "try:analysis": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-analysis.ts",
-    "seed:demo": "node --env-file=.env.local --import tsx scripts/seed-demo.ts"
+    "seed:demo": "node --env-file=.env.local --import tsx scripts/seed-demo.ts",
+    "try:review": "node --env-file=.env.local --conditions=react-server --import tsx scripts/try-review.ts"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
