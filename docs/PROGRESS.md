@@ -170,6 +170,8 @@ the conversation. Newest day first.
   14"), and see the worked sum: "₹310 more than your arrangement", the card
   shows milk on 10–14 Nov when you were away. Every date read is editable.
   Tests: 352+.
+- **Transliterated search (D41):** "tamata" in All spending also finds టమాటా,
+  via Sarvam Transliterate into the scripts the user's bills use. Tests: 354.
 
 ### Next (Dec 26 — discuss each with the builder before building)
 

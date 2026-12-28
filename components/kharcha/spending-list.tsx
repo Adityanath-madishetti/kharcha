@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { shortDay } from "@/lib/dates";
 import { categoryLabel, CATEGORIES, spendByCategory } from "@/lib/categories";
 import { EntryRow } from "./entry-row";
 import { inr } from "./ui";
+import { isRomanSearch, scriptsIn } from "@/lib/scripts";
 
 type Row = {
   id: string;
@@ -23,6 +24,34 @@ type Row = {
 export function SpendingList({ rows, today }: { rows: Row[]; today: string }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<string | null>(null);
+  // "tamata" typed against Telugu slips: Sarvam Transliterate gives టమాటా,
+  // which the search matches too. Only when the bills use another script.
+  const langs = useMemo(() => scriptsIn(rows.flatMap((r) => [r.merchant, ...r.line_items.map((i) => i.description)])), [rows]);
+  const [variants, setVariants] = useState<{ q: string; list: string[] }>({ q: "", list: [] });
+  const cache = useRef(new Map<string, string[]>());
+  useEffect(() => {
+    const word = q.trim().toLowerCase();
+    if (!langs.length || !isRomanSearch(word)) return;
+    const known = cache.current.get(word);
+    if (known) {
+      const t = setTimeout(() => setVariants({ q: word, list: known }), 0);
+      return () => clearTimeout(t);
+    }
+    const ctrl = new AbortController();
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/transliterate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: word, langs }), signal: ctrl.signal });
+        const list: string[] = res.ok ? ((await res.json()).variants ?? []) : [];
+        cache.current.set(word, list);
+        setVariants({ q: word, list });
+      } catch {}
+    }, 350);
+    return () => {
+      clearTimeout(t);
+      ctrl.abort();
+    };
+  }, [q, langs]);
+  const also = useMemo(() => (variants.q === q.trim().toLowerCase() ? variants.list : []), [variants, q]);
   // Only offer the categories this person actually has.
   const present = useMemo(() => {
     const keys = new Set(rows.flatMap((r) => spendByCategory([r]).map((c) => c.key as string)));
@@ -30,19 +59,19 @@ export function SpendingList({ rows, today }: { rows: Row[]; today: string }) {
   }, [rows]);
 
   const groups = useMemo(() => {
-    const needle = q.trim().toLowerCase();
+    const needles = [q.trim().toLowerCase(), ...also].filter(Boolean);
     // With a category chip on, each bill counts only its share in that category
     // (the same split home's bars use), so a Health filter shows ₹275, not ₹1,848.
     const share = (r: Row) => (cat ? (spendByCategory([r]).find((c) => c.key === cat)?.amount ?? 0) : Number(r.total));
     const hit = (r: Row) =>
       share(r) > 0 &&
-      (!needle ||
+      (!needles.length ||
       [r.merchant, r.merchant_en, ...r.line_items.flatMap((i) => [i.description, i.description_en])]
-        .some((s) => s?.toLowerCase().includes(needle)));
+        .some((s) => needles.some((n) => s?.toLowerCase().includes(n))));
     const map = new Map<string, (Row & { shown: number })[]>();
     for (const r of rows.filter(hit)) map.set(r.day, [...(map.get(r.day) ?? []), { ...r, shown: share(r) }]);
     return [...map.entries()];
-  }, [rows, q, cat]);
+  }, [rows, q, cat, also]);
 
   if (rows.length === 0) {
     return (
@@ -67,6 +96,12 @@ export function SpendingList({ rows, today }: { rows: Row[]; today: string }) {
           className="min-w-0 flex-1 border-0 bg-transparent text-base text-ink outline-none placeholder:text-pale"
         />
       </div>
+
+      {also.length > 0 && (
+        <p className="-mt-2 px-1 text-[14px] text-muted-ink" aria-live="polite">
+          Also finding {also.map((v, i) => <span key={v}>{i ? ", " : ""}<b className="font-semibold text-ink">{v}</b></span>)}
+        </p>
+      )}
 
       {present.length > 1 && (
         <div role="group" aria-label="Filter by category" className="-mr-5 flex gap-2 overflow-x-auto pr-5 pb-0.5">

@@ -477,3 +477,13 @@ the 2nd, more than one above and 1.5× the weekly norm, three weeks of history).
 The price reader now also names the shop in English letters, so a Telugu
 question matches English shop names.
 
+### D41 — Search finds Telugu and Hindi names typed in English letters
+**Dec 28.** Typing "tamata" in All spending now also finds టమాటా: a search in
+English letters goes to Sarvam Transliterate (`POST /transliterate`, en-IN →
+the scripts the user's bills are written in, at most three), and the results
+widen the match ("Also finding టమాటా"). Live: tamata → టమాటా, ullipaya →
+ఉల్లిపాయ, pyaz → प्याज़, ~0.6 s each. Debounced and cached per word; skipped when
+the bills use no Indian script. The English names from Translate still match
+as before ("tomato" finds Tomatoes); transliteration covers how people
+actually spell the Telugu word in English.
+
