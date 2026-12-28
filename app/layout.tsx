@@ -20,6 +20,7 @@ export const metadata: Metadata = {
   title: "Kharcha",
   description:
     "Reads handwritten Indic receipts, knows what you've committed, and answers before you spend.",
+  appleWebApp: { capable: true, title: "Kharcha", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
