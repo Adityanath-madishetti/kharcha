@@ -285,6 +285,17 @@ export function soundOpening(text: string, ok: (t: string) => boolean): string |
   return null;
 }
 
+// The longest opening run of sentences or lines that passes `ok`.
+export function soundPrefix(text: string, ok: (t: string) => boolean): string | null {
+  if (ok(text)) return text;
+  const parts = text.split(/(?<=[.!?।])\s+|\n+/u).filter((s) => s.trim());
+  for (let n = parts.length - 1; n >= 1; n--) {
+    const t = parts.slice(0, n).join(" ").trim();
+    if (ok(t)) return text.slice(0, text.indexOf(parts[n - 1]) + parts[n - 1].length).trim();
+  }
+  return null;
+}
+
 export function checkAnswer(text: string, f: AskFacts): boolean {
   const allowed = allowedNumbers(f);
   return numbersIn(text).every((n) => allowed.has(round2(n)) || allowed.has(Math.round(n)));
