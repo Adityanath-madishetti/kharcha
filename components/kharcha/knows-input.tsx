@@ -7,6 +7,8 @@ import { saveKnowledge } from "@/app/actions";
 import { cardProblem, cleanCard, MAX_TEXT, type Card } from "@/lib/knowledge";
 import { CardEditor, fromDraft, toDraft, type Draft } from "./card-editor";
 import { btn } from "./ui";
+import { T, useLang } from "./lang";
+import { withMine } from "@/lib/i18n/examples";
 import { languageName, VoiceButton } from "./voice-button";
 
 // "Kharcha should know…": write or speak (Saaras) in any language → Sarvam 105B proposes cards →
@@ -15,6 +17,7 @@ import { languageName, VoiceButton } from "./voice-button";
 const EXAMPLES = ["Rent is ₹8,000 on the 5th", "మార్చి లోపు గోవా ట్రిప్ కోసం 20 వేలు దాచాలి", "Keep eating out under ₹2,000", "Salary comes on the 1st"];
 
 export function KnowsInput({ today, first }: { today: string; first: boolean }) {
+  const examples = withMine(EXAMPLES, EXAMPLES[0], useLang(), 4);
   const router = useRouter();
   const [text, setText] = useState("");
   const [asked, setAsked] = useState(""); // the note the cards came from
@@ -85,7 +88,7 @@ export function KnowsInput({ today, first }: { today: string; first: boolean }) 
     return (
       <section aria-label="Check what Kharcha understood" className="flex flex-col gap-3">
         <div className="flex flex-col gap-0.5">
-          <h2 className="text-[19px] leading-tight font-extrabold text-plum">Is this right?</h2>
+          <h2 className="text-[19px] leading-tight font-extrabold text-plum"><T>Is this right?</T></h2>
           <p className="text-[15px] leading-snug text-muted-ink">
             From <q className="font-semibold text-ink">{asked.replace(/[\s.।]+$/, "")}</q>. Fix anything that&apos;s off, then save.
           </p>
@@ -120,7 +123,7 @@ export function KnowsInput({ today, first }: { today: string; first: boolean }) 
   return (
     <section aria-label="Tell Kharcha" className="flex flex-col gap-2.5 rounded-[20px] border-2 border-ink bg-white p-3.5 shadow-khata">
       <label htmlFor="knows-text" className="text-[19px] leading-tight font-extrabold text-plum">
-        Kharcha should know…
+        <T>Kharcha should know…</T>
       </label>
       <p id="knows-hint" className="text-[14px] leading-snug text-muted-ink">
         {first
@@ -148,7 +151,7 @@ export function KnowsInput({ today, first }: { today: string; first: boolean }) 
       />
       {first && !text && !listening && (
         <div className="flex flex-wrap gap-1.5" aria-label="Examples">
-          {EXAMPLES.map((ex) => (
+          {examples.map((ex) => (
             <button
               key={ex}
               type="button"

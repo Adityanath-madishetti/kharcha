@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { BookOpen, CircleHelp, Globe, LogOut, UserRound } from "lucide-react";
 import {
   DropdownMenu,
@@ -11,6 +12,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { signOut } from "@/app/login/actions";
+import { LANG_INFO } from "@/lib/i18n/languages";
+import { LangChip } from "./lang-chip";
+import { T, useLang } from "./lang";
 
 const item = "flex min-h-[54px] cursor-pointer items-center gap-3 rounded-none px-3.5 text-base font-bold text-ink focus:bg-cream";
 
@@ -28,8 +32,11 @@ export function AccountMenu({
   guest?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const lang = useLang();
+  const path = usePathname();
   return (
-    <>
+    <div className="flex flex-none items-center gap-2">
+    <LangChip />
     {open && <div aria-hidden="true" className="fixed inset-0 z-40 bg-ink/45" />}
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger
@@ -56,12 +63,16 @@ export function AccountMenu({
           </span>
         </div>
         <div className="py-1">
-          <DropdownMenuItem disabled className={item}>
-            <Globe className="size-[22px]" />
-            <span className="flex flex-col">
-              Language
-              <span className="text-[13px] font-medium text-muted-ink">English · more coming soon</span>
-            </span>
+          <DropdownMenuItem asChild className={item}>
+            <Link href={`/language?from=${encodeURIComponent(path || "/")}`} className="no-underline">
+              <Globe className="size-[22px]" />
+              <span className="flex flex-col">
+                <span><T inline>Language</T></span>
+                <span className="text-[13px] font-medium text-muted-ink">
+                  {lang === "en-IN" ? "English only" : `English and ${LANG_INFO[lang].name}`}
+                </span>
+              </span>
+            </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild className={item}>
             <Link href="/knows" className="no-underline"><UserRound className="size-[22px]" />What Kharcha knows</Link>
@@ -81,6 +92,6 @@ export function AccountMenu({
         </form>
       </DropdownMenuContent>
     </DropdownMenu>
-    </>
+    </div>
   );
 }

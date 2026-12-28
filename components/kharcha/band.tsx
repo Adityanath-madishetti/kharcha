@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { T } from "./lang";
 
 // The plum header band from the design: a marigold toran along the top and a
 // scalloped edge where it meets the cream page. Decorative SVG only.
@@ -41,7 +42,7 @@ export function Band({
       <div className={`flex items-center gap-1.5 pt-0.5 pr-4 ${left ? "pl-2" : "pl-5"}`}>
         {left}
         <div className="flex min-w-0 flex-1 flex-col">
-          <h1 className="text-[23px] leading-[28px] font-extrabold">{title}</h1>
+          <h1 className="text-[23px] leading-[28px] font-extrabold">{typeof title === "string" ? <T>{title}</T> : title}</h1>
           {subtitle && <span className="text-sm leading-5 font-medium text-blush">{subtitle}</span>}
         </div>
         {right}

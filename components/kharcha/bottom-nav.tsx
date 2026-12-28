@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BarChart3, BookOpen, MessageSquare, UserRound } from "lucide-react";
+import { T } from "./lang";
 
 const TABS = [
   { href: "/", label: "Khata", Icon: BookOpen },
@@ -26,7 +27,7 @@ export function BottomNav({ current }: { current: (typeof TABS)[number]["href"] 
               className="flex flex-col items-center justify-center gap-0.5 text-[13px] font-extrabold text-plum"
             >
               <Icon className="size-[22px]" strokeWidth={2} aria-hidden="true" />
-              {label}
+              <span className="w-full px-1 text-center leading-tight"><T fit>{label}</T></span>
             </span>
           );
         }
@@ -37,7 +38,7 @@ export function BottomNav({ current }: { current: (typeof TABS)[number]["href"] 
             className="flex flex-col items-center justify-center gap-0.5 text-[13px] font-medium text-muted-ink no-underline hover:text-plum"
           >
             <Icon className="size-[22px]" strokeWidth={2} aria-hidden="true" />
-            {label}
+            <span className="w-full px-1 text-center leading-tight"><T fit>{label}</T></span>
           </Link>
         );
       })}

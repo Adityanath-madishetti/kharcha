@@ -8,6 +8,7 @@ import { currentUserId } from "@/lib/supabase/server";
 import { demoModeAvailable } from "@/lib/demo-mode";
 import { signInWithGoogle } from "./actions";
 import { DemoButton } from "./demo-button";
+import { LangChip } from "@/components/kharcha/lang-chip";
 
 const ERRORS: Record<string, string> = {
   cancelled: "Google sign-in was cancelled. Try again, or continue with email.",
@@ -25,6 +26,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
     <Screen>
       <div className="relative h-[min(470px,52dvh)] flex-none overflow-hidden bg-plum">
         <div className="absolute inset-0" dangerouslySetInnerHTML={{ __html: KHATA_ART }} />
+        <div className="absolute top-[max(52px,env(safe-area-inset-top))] right-4">
+          <LangChip light />
+        </div>
         <Scallop />
       </div>
 

@@ -1,7 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { DEMO_LANG, LANG_COOKIE } from "@/lib/i18n/languages";
 import { supabaseServer } from "@/lib/supabase/server";
 import { applyDemoSeed, clearOwnData } from "@/lib/demo-apply";
 import { todayIST } from "@/lib/dates";
@@ -81,6 +82,12 @@ export async function tryDemo() {
     await clearOwnData(supabase, data.user.id);
     await supabase.auth.signOut();
     redirect("/login?error=demo");
+  }
+  // The sample khata shows Telugu beside English (D25), unless this device
+  // already picked a language. The header chip changes it in one tap.
+  const jar = await cookies();
+  if (!jar.get(LANG_COOKIE)) {
+    jar.set(LANG_COOKIE, DEMO_LANG, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production" });
   }
   redirect("/");
 }

@@ -7,6 +7,7 @@ import { BottomNav } from "@/components/kharcha/bottom-nav";
 import { BudgetForm } from "@/components/kharcha/budget-form";
 import { EntryRow } from "@/components/kharcha/entry-row";
 import { GuestStrip } from "@/components/kharcha/guest-strip";
+import { T } from "@/components/kharcha/lang";
 import { Screen, inr } from "@/components/kharcha/ui";
 import { effectiveDate, monthName, relativeDay } from "@/lib/dates";
 import { loadHome } from "@/lib/khata";
@@ -41,7 +42,7 @@ export default async function Home() {
   const recent = h.recent.length > 0 && (
     <section aria-label="Recent" className="flex flex-col">
       <div className="mb-1 flex items-baseline justify-between">
-        <h2 className="text-[19px] font-extrabold text-plum">Recent</h2>
+        <h2 className="text-[19px] font-extrabold text-plum"><T>Recent</T></h2>
         <Link href="/spending" className="text-sm font-bold">See all</Link>
       </div>
       {h.recent.map((r) => (
@@ -63,7 +64,7 @@ export default async function Home() {
           <BudgetForm monthLabel={month} />
           <section aria-label="Step 2" className="flex flex-col gap-2.5">
             <span className="text-[13px] font-extrabold text-plum">Step 2</span>
-            <h2 className="text-xl leading-tight font-extrabold">Add your first kharcha</h2>
+            <h2 className="text-xl leading-tight font-extrabold"><T>Add your first kharcha</T></h2>
             <QuickAdd />
           </section>
           {recent || (
@@ -99,7 +100,7 @@ export default async function Home() {
       <Band title="Kharcha" subtitle={`${month} khata · ${daysText}`} right={menu} as="section">
         <div className="flex flex-col gap-4 px-5 pt-4">
           <div className="flex flex-col">
-            <span className="text-base font-medium text-blush">{over ? (h.spent > h.budget ? "Over budget by" : "Short by") : "Left to spend"}</span>
+            <span className="text-base font-medium text-blush">{over ? (h.spent > h.budget ? "Over budget by" : "Short by") : <T>Left to spend</T>}</span>
             <span className="text-[clamp(56px,20vw,84px)] leading-[0.95] font-extrabold text-white tabular-nums">
               {inr(Math.abs(left ?? 0))}
             </span>
@@ -140,7 +141,7 @@ export default async function Home() {
         {guest && <GuestStrip />}
         <section aria-label="Add an expense" className="flex flex-col gap-2.5 rounded-[20px] border-2 border-ink bg-white p-3.5 shadow-khata">
           <div className="flex items-baseline justify-between">
-            <h2 className="text-[19px] font-extrabold text-plum">Add a kharcha</h2>
+            <h2 className="text-[19px] font-extrabold text-plum"><T>Add a kharcha</T></h2>
             <span className="text-[13px] font-medium text-muted-ink">Pick any way</span>
           </div>
           <Link href="/add" className="flex min-h-[82px] items-center gap-3.5 rounded-[14px] bg-plum px-3.5 py-3 text-white no-underline hover:bg-plum-deep hover:text-white">
@@ -148,7 +149,7 @@ export default async function Home() {
               <ScanLine className="size-7" />
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-xl leading-tight font-extrabold">Scan it</span>
+              <span className="text-xl leading-tight font-extrabold"><T>Scan it</T></span>
               <span className="text-[13px] leading-snug font-medium text-blush">Printed bill, handwritten slip or UPI screenshot</span>
             </span>
             <ChevronRight className="size-5 flex-none" strokeWidth={2.2} />
@@ -157,21 +158,21 @@ export default async function Home() {
             <Link href="/add?mode=say" className="flex flex-col items-start gap-2 rounded-[14px] border-2 border-ink bg-cream p-2.5 text-ink no-underline hover:text-ink">
               <span className="flex size-10 items-center justify-center rounded-xl bg-marigold-soft text-marigold-ink"><Mic className="size-[22px]" /></span>
               <span className="flex flex-col">
-                <span className="text-[16px] leading-tight font-extrabold">Say it</span>
+                <span className="text-[15px] leading-tight font-extrabold min-[360px]:text-[16px]"><T>Say it</T></span>
                 <span className="text-[12.5px] leading-snug font-medium text-muted-ink">What you bought and paid</span>
               </span>
             </Link>
             <Link href="/add?mode=type" className="flex flex-col items-start gap-2 rounded-[14px] border-2 border-ink bg-cream p-2.5 text-ink no-underline hover:text-ink">
               <span className="flex size-10 items-center justify-center rounded-xl bg-mint text-mint-ink"><PenLine className="size-[22px]" /></span>
               <span className="flex flex-col">
-                <span className="text-[16px] leading-tight font-extrabold">Type it</span>
+                <span className="text-[15px] leading-tight font-extrabold min-[360px]:text-[16px]"><T>Type it</T></span>
                 <span className="text-[12.5px] leading-snug font-medium text-muted-ink">Amount and a short note</span>
               </span>
             </Link>
             <Link href="/check" className="flex flex-col items-start gap-2 rounded-[14px] border-2 border-ink bg-cream p-2.5 text-ink no-underline hover:text-ink">
               <span className="flex size-10 items-center justify-center rounded-xl bg-cat-bills text-white"><CalendarCheck className="size-[22px]" /></span>
               <span className="flex flex-col">
-                <span className="text-[16px] leading-tight font-extrabold">Monthly bill</span>
+                <span className="text-[15px] leading-tight font-extrabold min-[360px]:text-[16px]"><T>Monthly bill</T></span>
                 <span className="text-[12.5px] leading-snug font-medium text-muted-ink">Milk, paper, water cans</span>
               </span>
             </Link>
@@ -227,15 +228,15 @@ function QuickAdd() {
     <div className="grid grid-cols-3 gap-2.5">
       <Link href="/add" className={tile}>
         <span className="flex size-11 items-center justify-center rounded-xl bg-plum text-white"><ScanLine className="size-6" /></span>
-        Snap a bill
+        <span className="text-center leading-tight"><T>Snap a bill</T></span>
       </Link>
       <Link href="/add?mode=say" className={tile}>
         <span className="flex size-11 items-center justify-center rounded-xl bg-marigold text-plum-deep"><Mic className="size-6" /></span>
-        Say it
+        <span className="text-center leading-tight"><T>Say it</T></span>
       </Link>
       <Link href="/add?mode=type" className={tile}>
         <span className="flex size-11 items-center justify-center rounded-xl bg-teal text-white"><PenLine className="size-6" /></span>
-        Type it
+        <span className="text-center leading-tight"><T>Type it</T></span>
       </Link>
     </div>
   );
@@ -302,7 +303,7 @@ function ComingUp({ k }: { k: KnowledgeSummary & { rows: unknown[] } }) {
   return (
     <section aria-label="Coming up this month" className="flex flex-col">
       <div className="mb-0.5 flex items-baseline justify-between">
-        <h2 className="text-[19px] font-extrabold text-plum">Still to come</h2>
+        <h2 className="text-[19px] font-extrabold text-plum"><T>Still to come</T></h2>
         <Link href="/knows" className="text-sm font-bold">Manage</Link>
       </div>
       {due.slice(0, 4).map((c) => (

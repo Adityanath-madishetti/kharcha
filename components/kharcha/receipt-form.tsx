@@ -9,6 +9,7 @@ import { CATEGORIES, isCategory } from "@/lib/categories";
 import { needsTranslation } from "@/lib/translate-text";
 import type { PriceFlag } from "@/lib/pricing";
 import { inr, btn } from "./ui";
+import { T } from "./lang";
 
 // Confirm and correct: the one screen every amount passes through before it
 // is saved. Used for a scanned bill, a typed entry, and editing a saved bill.
@@ -350,7 +351,7 @@ export function ReceiptForm({
 
         <section aria-label="Items" className="flex flex-col">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[19px] font-extrabold text-plum">Items</h2>
+            <h2 className="text-[19px] font-extrabold text-plum"><T>Items</T></h2>
             {rows.length === 0 ? (
               <span className="text-sm text-muted-ink">Optional</span>
             ) : (

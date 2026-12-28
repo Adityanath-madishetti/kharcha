@@ -1,4 +1,5 @@
 import { Band } from "@/components/kharcha/band";
+import { T } from "@/components/kharcha/lang";
 import { BottomNav } from "@/components/kharcha/bottom-nav";
 import { KnowledgeItem } from "@/components/kharcha/knowledge-item";
 import { KnowsInput } from "@/components/kharcha/knows-input";
@@ -63,7 +64,7 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
   return (
     <section aria-label={title} className="flex flex-col rounded-[20px] border-2 border-ink bg-white px-3.5 pt-2.5 pb-1 shadow-khata">
       <div className="flex flex-col">
-        <h2 className="text-[19px] font-extrabold text-plum">{title}</h2>
+        <h2 className="text-[19px] font-extrabold text-plum"><T>{title}</T></h2>
         {hint && <span className="text-[13px] font-medium text-muted-ink">{hint}</span>}
       </div>
       {children}

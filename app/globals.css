@@ -65,7 +65,7 @@
   --color-ring: var(--ring);
 
   /* Type: Baloo 2 covers Latin + Devanagari; Baloo Tammudu 2 is its Telugu sibling */
-  --font-sans: var(--font-baloo), var(--font-baloo-te), system-ui, sans-serif;
+  --font-sans: var(--font-baloo), var(--font-baloo-te), var(--font-baloo-ta), var(--font-baloo-kn), var(--font-baloo-ml), var(--font-baloo-bn), var(--font-baloo-gu), var(--font-baloo-pa), var(--font-baloo-or), system-ui, sans-serif;
   --font-heading: var(--font-sans);
 
   --radius-sm: 8px;

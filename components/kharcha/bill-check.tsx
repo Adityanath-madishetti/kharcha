@@ -10,6 +10,7 @@ import {
   type Arrangement, type MonthlyCard, type Weekday,
 } from "@/lib/vendor";
 import { Band } from "./band";
+import { T } from "./lang";
 import { ReceiptForm } from "./receipt-form";
 import { VoiceButton } from "./voice-button";
 import { btn, inr } from "./ui";
@@ -263,14 +264,14 @@ export function BillCheck({ today, userId }: { today: string; userId: string }) 
           </p>
           {photo.kind === "none" && (
             <button type="button" onClick={trySample} className={`${btn.outline} mt-1`}>
-              <Sparkles className="size-5" /> Try with a sample card
+              <Sparkles className="size-5" /> <span><T inline>Try with a sample card</T></span>
             </button>
           )}
         </div>
 
         {/* 1. The card */}
         <section aria-labelledby="bc-card" className="flex flex-col gap-2.5">
-          <h2 id="bc-card" className="text-[19px] font-extrabold text-plum">The vendor&apos;s card</h2>
+          <h2 id="bc-card" className="text-[19px] font-extrabold text-plum"><T>{"The vendor's card"}</T></h2>
           {photo.kind === "none" ? (
             <div className="grid grid-cols-[1fr_auto] gap-2">
               <button type="button" onClick={() => cameraRef.current?.click()} className={btn.primary}>
@@ -290,7 +291,7 @@ export function BillCheck({ today, userId }: { today: string; userId: string }) 
 
         {/* 2. The arrangement */}
         <section aria-labelledby="bc-arr" className="flex flex-col gap-3">
-          <h2 id="bc-arr" className="text-[19px] font-extrabold text-plum">How the delivery works</h2>
+          <h2 id="bc-arr" className="text-[19px] font-extrabold text-plum"><T>How the delivery works</T></h2>
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -507,7 +508,7 @@ function Result({ r, a, card, onAdd }: { r: ReturnType<typeof checkBill>; a: Arr
 
   return (
     <section aria-labelledby="bc-result" className="flex flex-col gap-3">
-      <h2 id="bc-result" className="text-[19px] font-extrabold text-plum">The check</h2>
+      <h2 id="bc-result" className="text-[19px] font-extrabold text-plum"><T>The check</T></h2>
       <div className={`flex flex-col gap-1 rounded-[16px] border-2 p-4 ${tone}`} role="status">
         <span className="text-[22px] leading-tight font-extrabold text-ink">
           {r.verdict === "over" && r.difference != null && <>{inr(r.difference)} more than your arrangement</>}

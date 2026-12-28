@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ChevronDown, ChartColumn, RotateCw, TriangleAlert, Receipt } from "lucide-react";
 import { AnalysisNote } from "@/components/kharcha/analysis-note";
 import { Band } from "@/components/kharcha/band";
+import { T } from "@/components/kharcha/lang";
 import { BottomNav } from "@/components/kharcha/bottom-nav";
 import { Screen, inr } from "@/components/kharcha/ui";
 import { categoryColor } from "@/lib/categories";
@@ -124,7 +125,7 @@ function PaceCard({ f, month, view }: { f: Findings; month: string; view: Analys
 
   return (
     <section aria-label="Month pace" className={card}>
-      <span className={`${pill} ${head.cls}`}>{head.pill}</span>
+      <span className={`${pill} ${head.cls}`}><T inline>{head.pill}</T></span>
       <h2 className="text-[28px] leading-[1.15] font-extrabold">{head.title}</h2>
       {p.state === "early" ? (
         <>
@@ -261,7 +262,7 @@ function Caps({ caps, closed }: { caps: CapStatus[]; closed: boolean }) {
   return (
     <section aria-label="Spending caps" className={card}>
       <div className="flex flex-col">
-        <h2 className="text-[19px] leading-tight font-extrabold text-plum">Spending caps</h2>
+        <h2 className="text-[19px] leading-tight font-extrabold text-plum"><T>Spending caps</T></h2>
         <span className="text-sm font-medium text-muted-ink">{closed ? "How each one ended" : "The black tick marks where an even pace would be today"}</span>
       </div>
       <div>
@@ -281,7 +282,7 @@ function Caps({ caps, closed }: { caps: CapStatus[]; closed: boolean }) {
                 {!closed && <span aria-hidden="true" className="absolute -top-1 h-[22px] w-[3px] rounded-sm bg-ink" style={{ left: `calc(${Math.min(100, (c.evenToday / c.cap) * 100)}% - 1px)` }} />}
               </div>
               <div className="flex items-center gap-2">
-                <span className={`${smallPill} ${status.pillCls}`}>{status.pill}</span>
+                <span className={`${smallPill} ${status.pillCls}`}><T inline>{status.pill}</T></span>
                 <span className={`text-sm font-semibold ${status.cls}`}>{status.text}</span>
               </div>
             </div>
@@ -302,7 +303,7 @@ function Moved({ f }: { f: Findings }) {
   return (
     <section aria-label="What moved" className={card}>
       <div className="flex flex-col">
-        <h2 className="text-[19px] leading-tight font-extrabold text-plum">What moved</h2>
+        <h2 className="text-[19px] leading-tight font-extrabold text-plum"><T>What moved</T></h2>
         <span className="text-sm font-medium text-muted-ink">
           {f.closed ? `Against ${monthName(f.month.prevStart)}` : `Against the same ${f.month.day} days last month`}
         </span>
@@ -389,7 +390,7 @@ function Overpaid({ f }: { f: Findings }) {
   const t = o.top;
   return (
     <section aria-label="Paid more than usual" className={card}>
-      <h2 className="text-[19px] leading-tight font-extrabold text-plum">Paid more than usual</h2>
+      <h2 className="text-[19px] leading-tight font-extrabold text-plum"><T>Paid more than usual</T></h2>
       <p className="text-[17px] font-semibold">
         <b className="text-[22px] tabular-nums">{r0(o.total)} more</b> than your usual on {o.items} purchase{o.items === 1 ? "" : "s"}
       </p>
@@ -424,7 +425,7 @@ function Small({ s, closed }: { s: SmallOnes; closed: boolean }) {
   const shown = Math.min(s.count, DOTS);
   return (
     <section aria-label="The small ones" className={card}>
-      <h2 className="text-[19px] leading-tight font-extrabold text-plum">The small ones</h2>
+      <h2 className="text-[19px] leading-tight font-extrabold text-plum"><T>The small ones</T></h2>
       <div role="img" aria-label={`${s.name}, ${s.count} times`} className="flex flex-wrap gap-1">
         {Array.from({ length: shown }, (_, i) => (
           <span key={i} className="size-5 rounded-full border-[1.5px] border-marigold-ink/70 bg-marigold-soft" />
@@ -458,7 +459,7 @@ function CreepCard({ c }: { c: Creep }) {
   const ys = prices.map((v) => 62 - ((v - lo) / Math.max(hi - lo, 1)) * 42);
   return (
     <section aria-label="Price creep" className={card}>
-      <h2 className="text-[19px] leading-tight font-extrabold text-plum">Price creep</h2>
+      <h2 className="text-[19px] leading-tight font-extrabold text-plum"><T>Price creep</T></h2>
       <p className="text-[17px] font-semibold tabular-nums">
         <span>{cap1(c.name)}</span> <b>{inr(c.first.price)}{c.per}</b> in {shortMonth(c.first.month)} → <b>{inr(c.latest.price)}{c.per}</b> now{" "}
         <span className="rounded-[10px] bg-notice px-2 font-extrabold text-notice-ink">+{c.pct}%</span>
@@ -490,7 +491,7 @@ function Where({ f, month }: { f: Findings; month: string }) {
   return (
     <section aria-label="Where it went" className={card}>
       <div className="flex flex-col">
-        <h2 className="text-[19px] leading-tight font-extrabold text-plum">Where it went</h2>
+        <h2 className="text-[19px] leading-tight font-extrabold text-plum"><T>Where it went</T></h2>
         <span className="text-sm font-medium text-muted-ink">{f.closed ? month : f.pace.state === "early" ? `First ${f.month.day} days` : "This month so far"}</span>
       </div>
       {showLast && <span className="text-[13px] text-muted-ink">Black tick: {f.closed ? "the month before" : "last month, same days"}</span>}

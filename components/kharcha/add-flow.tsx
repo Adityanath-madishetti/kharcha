@@ -5,6 +5,9 @@ import Link from "next/link";
 import { CalendarCheck, Check, ChevronLeft, ImageIcon, Mic, PenLine, ScanLine, X } from "lucide-react";
 import type { DraftReceipt } from "@/lib/receipts";
 import { Band } from "./band";
+import { T, useLang } from "./lang";
+import { tr } from "@/lib/i18n";
+import { withMine } from "@/lib/i18n/examples";
 import { ReceiptForm } from "./receipt-form";
 import { VoiceButton } from "./voice-button";
 import { btn } from "./ui";
@@ -199,13 +202,13 @@ export function AddFlow({ start, today, todayLabel }: { start: "choose" | "type"
       <Band title="Add a kharcha" subtitle={todayLabel} left={<Link href="/" aria-label="Close" className={btn.icon}>{closeIcon}</Link>} />
       <main className="flex flex-1 flex-col gap-3.5 px-5 pt-1.5 pb-6">
         {pickers}
-        <p className="text-[17px] font-semibold">How do you want to add it?</p>
+        <p className="text-[17px] font-semibold"><T>How do you want to add it?</T></p>
         <button type="button" onClick={() => cameraRef.current?.click()} className={choice}>
           <span className="flex size-16 flex-none items-center justify-center rounded-[18px] bg-plum text-white">
             <ScanLine className="size-8" />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[22px] leading-tight font-extrabold">Snap a bill</span>
+            <span className="text-[22px] leading-tight font-extrabold"><T>Snap a bill</T></span>
             <span className="text-sm leading-snug font-medium text-muted-ink">Printed bill, handwritten slip or a UPI screenshot</span>
           </span>
         </button>
@@ -214,7 +217,7 @@ export function AddFlow({ start, today, todayLabel }: { start: "choose" | "type"
             <Mic className="size-8" />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[22px] leading-tight font-extrabold">Say it</span>
+            <span className="text-[22px] leading-tight font-extrabold"><T>Say it</T></span>
             <span className="text-sm leading-snug font-medium text-muted-ink">“Auto to office, forty rupees”, in Telugu, Hindi or English</span>
           </span>
         </button>
@@ -223,7 +226,7 @@ export function AddFlow({ start, today, todayLabel }: { start: "choose" | "type"
             <PenLine className="size-8" />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[22px] leading-tight font-extrabold">Type it</span>
+            <span className="text-[22px] leading-tight font-extrabold"><T>Type it</T></span>
             <span className="text-sm leading-snug font-medium text-muted-ink">Amount, where, and a short note</span>
           </span>
         </button>
@@ -232,13 +235,13 @@ export function AddFlow({ start, today, todayLabel }: { start: "choose" | "type"
             <CalendarCheck className="size-8" />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[22px] leading-tight font-extrabold">Check a monthly bill</span>
+            <span className="text-[22px] leading-tight font-extrabold"><T>Check a monthly bill</T></span>
             <span className="text-sm leading-snug font-medium text-muted-ink">Milk, paper or water cans: catch days you were billed but away</span>
           </span>
         </Link>
         <button type="button" onClick={() => galleryRef.current?.click()} className="flex min-h-11 items-center gap-2 self-center text-base font-bold text-plum">
           <ImageIcon className="size-5" />
-          Pick a photo from gallery
+          <span><T inline>Pick a photo from gallery</T></span>
         </button>
         <p className="mt-auto rounded-[14px] bg-notice px-3.5 py-3 text-sm leading-normal font-medium text-notice-ink">
           You&apos;ll see everything we read and can fix it before anything is saved.
@@ -269,13 +272,19 @@ function Speak({
   onError: (message: string | null, heard: string | null) => void;
   onType: () => void;
 }) {
+  // A sentence in the user's picked language first, when the list has none in its script.
+  const lang = useLang();
+  const mine = tr(lang, "Paid ₹60 for an auto yesterday");
+  const examples = mine && withMine(EXAMPLES.map((e) => e.text), "Paid ₹60 for an auto yesterday", lang).includes(mine)
+    ? [{ text: mine, en: "Paid ₹60 for an auto yesterday" }, ...EXAMPLES.filter((e) => e.en !== "Paid ₹60 for an auto yesterday")]
+    : EXAMPLES;
   return (
     <main className="flex flex-1 flex-col gap-4 px-5 pt-1.5 pb-6">
       <p className="text-[17px] leading-snug font-semibold">
         Say what you bought, where, and what you paid. Up to 30 seconds.
       </p>
       <ul className="flex flex-col gap-2" aria-label="Things you could say">
-        {EXAMPLES.map((e) => (
+        {examples.map((e) => (
           <li key={e.text} className="rounded-[14px] border-2 border-edge bg-white px-3.5 py-2.5">
             <span className="block text-[16px] leading-snug font-semibold text-ink">“{e.text}”</span>
             {e.en && <span className="block text-sm text-muted-ink">{e.en}</span>}
