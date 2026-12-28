@@ -131,13 +131,68 @@ export async function extractReceipt(
   data: Uint8Array | Blob,
   opts: ExtractOptions,
 ): Promise<ExtractOutcome> {
+  const r = await runExtract(data, opts, RECEIPT_SCHEMA, INSTRUCTIONS);
+  return { ...r, receipt: r.result as ExtractedReceipt };
+}
+
+// A monthly vendor card (milk, newspaper, water cans): the per-day marks, the
+// rate and what the vendor billed. lib/vendor.ts checks it against the
+// arrangement the user describes; this only reads the card.
+export type ExtractedMonthly = {
+  vendor?: string;
+  item?: string;
+  unit?: string;
+  month?: string;
+  rate?: number;
+  quantity_total?: number;
+  amount_total?: number;
+  previous_balance?: number;
+  days?: { day?: number; quantity?: number }[];
+};
+
+const MONTHLY_SCHEMA = {
+  type: "object",
+  properties: {
+    vendor: { type: "string", description: "The vendor or dairy name, as written (English letters if both scripts are shown)." },
+    item: { type: "string", description: "What is delivered, e.g. 'Buffalo milk', 'Eenadu newspaper', 'Water can'." },
+    unit: { type: "string", description: "The unit of each delivery: litre, packet, can, paper, etc." },
+    month: { type: "string", description: "The month billed, as YYYY-MM." },
+    rate: { type: "number", description: "Price of one unit in rupees, if written." },
+    quantity_total: { type: "number", description: "The total quantity the vendor wrote for the month (½ is 0.5). Leave out if not written." },
+    amount_total: { type: "number", description: "The amount billed for this month's deliveries in rupees, before any old balance." },
+    previous_balance: { type: "number", description: "An old balance or arrears carried forward, if written. 0 if 'nil'." },
+    days: {
+      type: "array",
+      description: "One entry per date box on the card that has a mark. Leave out boxes that are blank, crossed out or marked absent.",
+      items: {
+        type: "object",
+        properties: {
+          day: { type: "integer", description: "The date number of the box, 1 to 31." },
+          quantity: { type: "number", description: "The quantity written in that box (½ is 0.5, a tick is 1)." },
+        },
+      },
+    },
+  },
+} as const;
+
+const MONTHLY_INSTRUCTIONS =
+  "This is an Indian monthly delivery card or bill from a milkman, newspaper vendor or water supplier, often handwritten, " +
+  "with one box or row per date. Read every date's mark exactly as written; do not assume a box is filled because its neighbours are. " +
+  "Amounts are in Indian rupees; ignore ₹, Rs. and /-. If a figure is struck out and rewritten, use the rewritten value.";
+
+export async function extractMonthly(data: Uint8Array | Blob, opts: ExtractOptions) {
+  const r = await runExtract(data, { mode: "advanced", ...opts }, MONTHLY_SCHEMA, MONTHLY_INSTRUCTIONS);
+  return { jobId: r.jobId, status: r.status, card: r.result as ExtractedMonthly, elapsedMs: r.elapsedMs };
+}
+
+async function runExtract(data: Uint8Array | Blob, opts: ExtractOptions, schema: object, instructions: string) {
   const started = Date.now();
   const client = sarvam();
 
   const job = await client.docAi.extract({
     file: [{ data, filename: opts.filename, contentType: opts.contentType }],
-    schema: JSON.stringify(RECEIPT_SCHEMA),
-    instructions: INSTRUCTIONS,
+    schema: JSON.stringify(schema),
+    instructions,
     language: opts.language ?? "indic",
     mode: opts.mode ?? "basic",
     output_format: "json",
@@ -173,7 +228,7 @@ export async function extractReceipt(
   return {
     jobId: job.job_id,
     status,
-    receipt: results.result as ExtractedReceipt,
+    result: results.result as unknown,
     annotations: results.annotations,
     elapsedMs: Date.now() - started,
   };

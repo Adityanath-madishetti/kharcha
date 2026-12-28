@@ -66,6 +66,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   bank_sms: "Bank SMS",
   food_delivery: "Food delivery order",
   spoken: "Said out loud",
+  monthly_card: "Monthly card",
   other: "Bill",
 };
 

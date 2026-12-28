@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, ChevronLeft, ImageIcon, Mic, PenLine, ScanLine, X } from "lucide-react";
+import { CalendarCheck, Check, ChevronLeft, ImageIcon, Mic, PenLine, ScanLine, X } from "lucide-react";
 import type { DraftReceipt } from "@/lib/receipts";
 import { Band } from "./band";
 import { ReceiptForm } from "./receipt-form";
 import { VoiceButton } from "./voice-button";
 import { btn } from "./ui";
+import { shrink } from "@/lib/shrink-image";
 
 type State =
   | { kind: "choose" }
@@ -15,26 +16,6 @@ type State =
   | { kind: "error"; preview: string | null; title: string; message: string; tips: boolean }
   | { kind: "speak"; error: string | null; heard: string | null }
   | { kind: "confirm"; source: "photo" | "manual" | "voice"; preview: string | null; draft: DraftReceipt; heard?: string; dropped?: number };
-
-// Phone photos are often 5–12 MB; Vercel caps request bodies at 4.5 MB.
-// Re-encode to a JPEG with a 2000px long edge, which keeps handwriting legible.
-async function shrink(file: File): Promise<Blob> {
-  if (!file.type.startsWith("image/")) return file;
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
-  if (scale === 1 && file.size < 3_500_000) {
-    bitmap.close();
-    return file;
-  }
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("encode failed"))), "image/jpeg", 0.85),
-  );
-}
 
 const closeIcon = <X className="size-6" strokeWidth={2.2} />;
 
@@ -250,6 +231,13 @@ export function AddFlow({ start, today, todayLabel }: { start: "choose" | "type"
           <ImageIcon className="size-5" />
           Pick a photo from gallery
         </button>
+        <Link href="/check" className="flex items-center gap-3 rounded-[14px] border-2 border-dashed border-ink/40 bg-cream px-3.5 py-3 text-ink no-underline hover:border-ink hover:text-ink">
+          <CalendarCheck className="size-6 flex-none text-plum" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-[16px] leading-tight font-extrabold">Check a monthly bill</span>
+            <span className="text-[13px] leading-snug font-medium text-muted-ink">Milk, newspaper or water cans, date by date</span>
+          </span>
+        </Link>
         <p className="mt-auto rounded-[14px] bg-notice px-3.5 py-3 text-sm leading-normal font-medium text-notice-ink">
           You&apos;ll see everything we read and can fix it before anything is saved.
         </p>
