@@ -171,6 +171,26 @@ describe("changes", () => {
     expect(chaiDays.every((d) => [0, 6].includes(weekday(d.date)))).toBe(true);
   });
 
+  it("once a week, only on Fridays: every Friday of the month", () => {
+    const r = base({ changes: [{ type: "habit", habit: "chai-stall", perWeek: 1, skipWeekdays: [0, 1, 2, 3, 4, 6] }] });
+    const days = r.days.filter((d) => d.items.some((i) => i.id === "chai-stall")).map((d) => d.date);
+    expect(days).toEqual(["2027-03-05", "2027-03-12", "2027-03-19", "2027-03-26"]);
+  });
+
+  it("times a week on days with no history are shared evenly over the days left", () => {
+    // Swiggy only ever on Fridays; "twice a week, but not on Fridays".
+    const r = base({ changes: [{ type: "habit", habit: "swiggy", perWeek: 2, skipWeekdays: [5] }] });
+    const sw = r.days.filter((d) => d.items.some((i) => i.id === "swiggy"));
+    expect(sw.every((d) => weekday(d.date) !== 5)).toBe(true);
+    expect(sw.length).toBeGreaterThanOrEqual(8);
+    expect(sw.length).toBeLessThanOrEqual(9);
+  });
+
+  it("skipping every day stops the habit", () => {
+    const r = base({ changes: [{ type: "habit", habit: "swiggy", perWeek: 1, skipWeekdays: [0, 1, 2, 3, 4, 5, 6] }] });
+    expect(r.habits.find((h) => h.id === "swiggy")!.plannedVisits).toBe(0);
+  });
+
   it("changes how often, and how much each time", () => {
     const twice = base({ changes: [{ type: "habit", habit: "swiggy", perWeek: 2 }] });
     expect(twice.habits.find((h) => h.id === "swiggy")!.plannedVisits).toBeGreaterThanOrEqual(8);

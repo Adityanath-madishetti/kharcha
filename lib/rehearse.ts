@@ -320,12 +320,17 @@ export function rehearse(input: RehearseInput): Rehearsal {
     const c = changes.find((x) => x.type === "habit" && x.habit === hb.id) as Extract<Change, { type: "habit" }> | undefined;
     let rates = [...hb.rates];
     let amount = hb.amount;
+    // Skipped days go first; a times-a-week figure is then fitted into the
+    // days left ("once a week, only on Fridays" = every Friday, not a quarter
+    // of the old spread). Days left with no history share it evenly.
+    if (c?.skipWeekdays) for (const w of c.skipWeekdays) rates[w] = 0;
     if (c?.perWeek != null) {
       const now = rates.reduce((s, r) => s + r, 0);
-      if (c.perWeek === 0) rates = rates.map(() => 0);
+      const open = [0, 1, 2, 3, 4, 5, 6].filter((w) => !c.skipWeekdays?.includes(w));
+      if (c.perWeek === 0 || !open.length) rates = rates.map(() => 0);
       else if (now > 0) rates = rates.map((r) => (r * c.perWeek!) / now);
+      else rates = rates.map((_, w) => (open.includes(w) ? c.perWeek! / open.length : 0));
     }
-    if (c?.skipWeekdays) for (const w of c.skipWeekdays) rates[w] = 0;
     if (c?.amount != null) amount = c.amount;
     return { hb, rates, amount, changed: !!c };
   });
