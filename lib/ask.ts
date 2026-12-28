@@ -274,6 +274,13 @@ export function checkAnswer(text: string, f: AskFacts): boolean {
   return numbersIn(text).every((n) => allowed.has(round2(n)) || allowed.has(Math.round(n)));
 }
 
+// With no notes handed over, any "you mentioned / you said" is the model
+// treating the question as a note: refuse it (English, Telugu, Hindi).
+const MENTIONED = /\byou (mentioned|said|told)\b|\byour note\b|చెప్పారు|చెప్పినట్లు|చెప్పిన|बताया था|बताया है|कहा था|आपने कहा/i;
+export function inventsNote(text: string, f: AskFacts): boolean {
+  return f.notes.length === 0 && MENTIONED.test(text);
+}
+
 // ---------- the fallback, when 105B fails or invents ----------
 
 const inr = (n: number) => "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });

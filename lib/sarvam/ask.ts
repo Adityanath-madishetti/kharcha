@@ -1,7 +1,7 @@
 import "server-only";
 import { safeErrorMessage, sarvam } from "./client";
 import { CHAT_MODEL } from "./chat";
-import { capBroken, checkAnswer, LANGUAGE_LABEL, plainAnswer, type AnswerLanguage, type AskFacts } from "@/lib/ask";
+import { capBroken, checkAnswer, inventsNote, LANGUAGE_LABEL, plainAnswer, type AnswerLanguage, type AskFacts } from "@/lib/ask";
 
 // Sarvam 105B writes Ask's answer: two or three sentences around figures that
 // were worked out in lib/ask.ts. It never computes. If its reply carries a
@@ -35,19 +35,28 @@ function factSheet(f: AskFacts): string {
   if (f.perDayAfter != null) lines.push(`- safe to spend per day after buying it: ${inr(f.perDayAfter)}`);
   if (f.cap) {
     const c = f.cap;
-    lines.push(`- a spending limit they set: ${c.label}, ${inr(c.limit)} a month; spent on it so far this month: ${inr(c.spent)}`);
+    lines.push(`- a spending limit they set: ${c.label}, at most ${inr(c.limit)} a month`);
+    lines.push(`- already spent (paid, not set aside) on ${c.label} this month: ${inr(c.spent)}`);
     if (c.over != null) lines.push(`- this purchase would take that limit over by: ${inr(c.over)}${c.leftBefore <= 0 ? " (the limit is already used up)" : ""}`);
     else lines.push(`- left in that limit after buying it: ${inr(c.leftAfter)}`);
   }
-  for (const u of f.upcoming) lines.push(`- a payment due this month, already kept aside: ${u.label} ${inr(u.amount)}${u.date ? `, on the ${Number(u.date.slice(8, 10))}` : ""}`);
-  for (const g of f.goals) lines.push(`- this month's saving for a goal, already kept aside: ${g.label} ${inr(g.perMonth)}`);
+  // Payments and goal saving are already out of "money you can still spend",
+  // and the card lists them. Handed to the model on every answer, it kept
+  // folding them back in ("₹522, of which ₹4,000 is kept aside for Goa"), so
+  // they go in only when they explain a "not this month".
+  if (showsKeptAside(f)) {
+    for (const u of f.upcoming) lines.push(`- a payment due this month, already taken out of the money they can still spend: ${u.label} ${inr(u.amount)}${u.date ? `, on the ${Number(u.date.slice(8, 10))}` : ""}`);
+    for (const g of f.goals) lines.push(`- this month's goal saving, already taken out of the money they can still spend: ${g.label} ${inr(g.perMonth)}`);
+  }
   for (const n of f.notes) lines.push(`- something you told Kharcha: "${n}"`);
-  if (!f.upcoming.length && !f.goals.length && !f.notes.length) lines.push("- no payments, goals or notes are recorded: mention none");
+  if (!f.notes.length && !(showsKeptAside(f) && f.upcoming.length + f.goals.length)) lines.push("- no notes: mention no payments, goals or notes");
   return lines.join("\n");
 }
 
+const showsKeptAside = (f: AskFacts) => f.verdict === "over";
+
 function systemPrompt(lang: AnswerLanguage, f: AskFacts) {
-  const covered = f.upcoming.length + f.goals.length > 0;
+  const covered = showsKeptAside(f) && f.upcoming.length + f.goals.length > 0;
   return `You are Kharcha, a calm money companion for someone in India. They asked whether they can afford something this month. The facts below were worked out from their real budget, bills, payments and goals. Answer them.
 
 Rules:
@@ -57,13 +66,13 @@ Rules:
     capBroken(f) ? "\n- Say how far over the limit it goes, using the figure given." : ""
   }
 - Use only the figures in the facts, written exactly as given, with ₹ and digits. Never calculate, round or invent any other number, date or percentage.
-- Mention only payments, goals and notes that appear in the facts. Never mention rent, EMIs, bills or savings that are not listed.${
+- Mention only payments, goals and notes that appear in the facts. Never mention rent, EMIs, bills, goals or savings that are not listed.${
     covered
       ? "\n- Listed payments and goals are already kept aside in the money they can still spend. If you mention one, say it is already kept aside; never suggest they still need to pay or save for it from what is left."
       : ""
   }
-- Money already kept aside for goals is separate. Never say this purchase comes out of, or fits within, a goal's money.
-- Notes are things they told Kharcha. If no note is listed, never say "you mentioned" or "your note"; their question is not a note. Mention one only when it is about this same kind of spending (a note about ordering food bears on food, not on headphones), and never tie a figure to it.${
+- Never say anything is "kept aside" or "set aside" except a payment or goal listed in the facts as already taken out.
+- Notes are things they told Kharcha. If no note is listed, never say "you mentioned", "you said" or "your note"; their question is not a note. Never use a note about spending less to say the purchase is fine. Mention one only when it is about this same kind of spending (a note about ordering food bears on food, not on headphones), and never tie a figure to it.${
     f.times > 1 ? "\n- It is paid several times: mention the total once." : ""
   }
 - Don't copy the English labels from the facts into another language; say it naturally.
@@ -85,30 +94,35 @@ function opensRight(text: string, f: AskFacts, lang: AnswerLanguage): boolean {
 
 export async function writeAnswer(question: string, facts: AskFacts, lang: AnswerLanguage): Promise<{ text: string; fromModel: boolean }> {
   if (facts.verdict === "no_budget") return { text: plainAnswer(facts), fromModel: false };
-  try {
-    const res = await sarvam().chat.completions(
-      {
-        model: CHAT_MODEL,
-        // Reasoning off: every figure is handed over, so there is nothing to
-        // work out, and with reasoning on the hidden thinking used up the
-        // token budget and left the answer empty. checkAnswer() guards the
-        // numbers either way. (null is how sarvam-105b turns thinking off.)
-        reasoning_effort: null as never,
-        temperature: 0.3,
-        max_tokens: 400,
-        messages: [
-          { role: "system", content: systemPrompt(lang, facts) },
-          { role: "user", content: `Facts:\n${factSheet(facts)}\n\nTheir question: ${question}` },
-        ],
-      },
-      { timeoutInSeconds: 40, maxRetries: 1 },
-    );
-    const raw = (res.choices?.[0]?.message?.content ?? "").replace(/\s+/g, " ").trim().replace(/^["“]|["”]$/g, "");
-    const text = raw.charAt(0).toUpperCase() + raw.slice(1);
-    if (text && text.length <= 600 && checkAnswer(text, facts) && opensRight(text, facts, lang)) return { text, fromModel: true };
-    console.warn("ask: 105B reply rejected:", text ? `number check or length: ${text.slice(0, 200)}` : `empty (finish_reason ${res.choices?.[0]?.finish_reason})`);
-  } catch (err) {
-    console.error("ask: 105B failed:", safeErrorMessage(err));
+  // Two tries: a rejected reply (a stray number, a wrong opening, an invented
+  // note) is usually fine the second time; after that, the plain answer.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await sarvam().chat.completions(
+        {
+          model: CHAT_MODEL,
+          // Reasoning off: every figure is handed over, so there is nothing to
+          // work out, and with reasoning on the hidden thinking used up the
+          // token budget and left the answer empty. checkAnswer() guards the
+          // numbers either way. (null is how sarvam-105b turns thinking off.)
+          reasoning_effort: null as never,
+          temperature: 0.3,
+          max_tokens: 400,
+          messages: [
+            { role: "system", content: systemPrompt(lang, facts) },
+            { role: "user", content: `Facts:\n${factSheet(facts)}\n\nTheir question: ${question}` },
+          ],
+        },
+        { timeoutInSeconds: 40, maxRetries: 1 },
+      );
+      const raw = (res.choices?.[0]?.message?.content ?? "").replace(/\s+/g, " ").trim().replace(/^["“]|["”]$/g, "");
+      const text = raw.charAt(0).toUpperCase() + raw.slice(1);
+      if (text && text.length <= 600 && checkAnswer(text, facts) && opensRight(text, facts, lang) && !inventsNote(text, facts)) return { text, fromModel: true };
+      console.warn("ask: 105B reply rejected:", text ? `number check or length: ${text.slice(0, 200)}` : `empty (finish_reason ${res.choices?.[0]?.finish_reason})`);
+    } catch (err) {
+      console.error("ask: 105B failed:", safeErrorMessage(err));
+      break; // the client already retried the call; don't make them wait twice
+    }
   }
   return { text: plainAnswer(facts), fromModel: false };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowedNumbers, answerLanguage, askAmount, askFacts, askTimes, asciiDigits, capBroken, checkAnswer, guessCategory, numbersIn, plainAnswer } from "@/lib/ask";
+import { allowedNumbers, answerLanguage, askAmount, askFacts, askTimes, asciiDigits, capBroken, checkAnswer, guessCategory, inventsNote, numbersIn, plainAnswer } from "@/lib/ask";
 import type { CommitmentStatus, GoalPlan } from "@/lib/knowledge";
 
 const rent: CommitmentStatus = { id: "r", label: "House Rent", amount: 8000, category: "rent", monthly: true, counts: true, paid: false, dueDate: "2026-12-30", overdue: false, nextDate: null };
@@ -220,5 +220,19 @@ describe("notes reach only answers they bear on", () => {
     expect(askFacts({ ...demo, amount: 289, category: "dining", notes }).notes).toEqual(notes);
     expect(askFacts({ ...demo, amount: 3000, category: "shopping", notes }).notes).toEqual(["Wedding in the family this month"]);
     expect(askFacts({ ...demo, amount: 500, category: null, notes }).notes).toEqual(["Wedding in the family this month"]);
+  });
+});
+
+describe("inventsNote", () => {
+  const noNotes = askFacts({ ...demo, amount: 289, category: "shopping", notes: [] });
+  const withNote = askFacts({ ...demo, amount: 289, category: "dining", notes: ["Order from Swiggy only once a week"] });
+  it("refuses 'you mentioned' when no note was given, in English, Telugu and Hindi", () => {
+    expect(inventsNote("You can. You mentioned ordering food, so this fits.", noNotes)).toBe(true);
+    expect(inventsNote("మీరు వారానికి ఒక్కసారే అని చెప్పారు.", noNotes)).toBe(true);
+    expect(inventsNote("आपने कहा था कि कम ऑर्डर करेंगे।", noNotes)).toBe(true);
+    expect(inventsNote("Yes, you can afford it. It leaves ₹233.", noNotes)).toBe(false);
+  });
+  it("allows it when a note was handed over", () => {
+    expect(inventsNote("You said Swiggy only once a week.", withNote)).toBe(false);
   });
 });
