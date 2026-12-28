@@ -21,6 +21,12 @@ import { btn, inr } from "./ui";
 // browser by lib/vendor.ts. Adding the bill to the khata goes through the
 // usual confirm-and-correct form.
 
+// A card made for the demo (Nov 2026, 1 L a day, 1½ on Sundays, ₹62/L, every
+// day marked), and the arrangement that goes with it. Trying it runs the real
+// Doc AI read and the real 105B fill-in; the check then shows the 5 days away.
+const SAMPLE_CARD = "/demo/milk-card.png";
+const SAMPLE_TEXT = "1 litre a day, 1½ on Sundays, ₹62 a litre. We were away 10 to 14.";
+
 const STORE = "kharcha.billcheck.v1"; // + ":" + user id: the arrangement minus away dates, for next month
 
 type Form = { item: string; unit: string; daily: string; rate: string; weekdays: { day: Weekday; qty: string }[]; away: { from: string; to: string }[] };
@@ -112,6 +118,9 @@ export function BillCheck({ today, userId }: { today: string; userId: string }) 
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
   const run = useRef(0);
+  // True once the user names the item themselves; until then the card's name
+  // ("Buffalo milk") wins over the generic one from their words ("Milk").
+  const itemTyped = useRef(false);
 
   // Last month's arrangement (saved when a bill was added), offered as a chip.
   const saved = useSyncExternalStore(noSubscribe, () => readSaved(storeKey), () => null);
@@ -153,7 +162,7 @@ export function BillCheck({ today, userId }: { today: string; userId: string }) 
       setPhoto({ kind: "read", preview, card });
       setFixed({});
       if (isMonth(card.month)) setMonth(card.month);
-      setForm((f) => ({ ...f, item: f.item || card.item || "", unit: f.unit === "litre" && card.unit ? card.unit : f.unit }));
+      setForm((f) => ({ ...f, item: (itemTyped.current && f.item.trim() ? f.item : card.item || f.item) || "", unit: f.unit === "litre" && card.unit ? card.unit : f.unit }));
     } catch {
       if (mine === run.current) setPhoto({ kind: "error", preview, message: "Check your connection and try again." });
     } finally {
@@ -162,12 +171,12 @@ export function BillCheck({ today, userId }: { today: string; userId: string }) 
     }
   }
 
-  async function fill() {
-    if (!text.trim() || filling) return;
+  async function fill(said = text) {
+    if (!said.trim() || filling) return;
     setFilling(true);
     setNote(null);
     try {
-      const res = await fetch("/api/vendor/arrangement", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
+      const res = await fetch("/api/vendor/arrangement", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: said }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return setNote({ error: true, text: data.error ?? "Couldn't read that. Fill the boxes instead." });
       const next = fromArrangement(data.arrangement as Arrangement);
@@ -179,6 +188,23 @@ export function BillCheck({ today, userId }: { today: string; userId: string }) 
     } finally {
       setFilling(false);
     }
+  }
+
+  // Load the sample card and arrangement, through the same calls a real one uses.
+  async function trySample() {
+    setText(SAMPLE_TEXT);
+    setForm(EMPTY);
+    itemTyped.current = false;
+    const fills = fill(SAMPLE_TEXT);
+    try {
+      const res = await fetch(SAMPLE_CARD);
+      if (!res.ok) throw new Error();
+      const blob = await res.blob();
+      await onFile(new File([blob], "sample-milk-card.png", { type: blob.type || "image/png" }));
+    } catch {
+      setPhoto({ kind: "error", preview: null, message: "The sample card didn't load. Check your connection and try again." });
+    }
+    await fills;
   }
 
   function add(amount: number, qty: number | null) {
@@ -226,9 +252,21 @@ export function BillCheck({ today, userId }: { today: string; userId: string }) 
         <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => onFile(e.target.files?.[0])} />
         <input ref={galleryRef} type="file" accept="image/*,application/pdf" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(e) => onFile(e.target.files?.[0])} />
 
-        <p className="text-[16px] leading-snug font-medium text-ink-soft">
-          Snap the vendor&apos;s card, say how the delivery works, and Kharcha works out what the month should cost.
-        </p>
+        <div className="flex flex-col gap-2.5 rounded-[18px] border-2 border-ink bg-white p-4 shadow-khata">
+          <p className="text-[16px] leading-snug font-semibold text-ink">
+            For things delivered to your door every day and paid once a month: milk, the newspaper, water cans.
+          </p>
+          <p className="text-[15px] leading-snug font-medium text-ink-soft">
+            The vendor marks each day on a card and hands you a total. Photograph that card, tell Kharcha your usual
+            arrangement, and it checks every date: days you were away but still billed, a changed rate, and a total
+            that doesn&apos;t add up.
+          </p>
+          {photo.kind === "none" && (
+            <button type="button" onClick={trySample} className={`${btn.outline} mt-1`}>
+              <Sparkles className="size-5" /> Try with a sample card
+            </button>
+          )}
+        </div>
 
         {/* 1. The card */}
         <section aria-labelledby="bc-card" className="flex flex-col gap-2.5">
@@ -271,7 +309,7 @@ export function BillCheck({ today, userId }: { today: string; userId: string }) 
               disabled={filling}
               label="Say it"
             />
-            <button type="button" onClick={fill} disabled={!text.trim() || filling || listening} className="inline-flex h-12 items-center justify-center gap-2 rounded-[14px] bg-plum px-3 text-[16px] font-extrabold text-white disabled:opacity-50">
+            <button type="button" onClick={() => fill()} disabled={!text.trim() || filling || listening} className="inline-flex h-12 items-center justify-center gap-2 rounded-[14px] bg-plum px-3 text-[16px] font-extrabold text-white disabled:opacity-50">
               <Sparkles className="size-5" aria-hidden="true" /> {filling ? "Reading…" : "Fill in"}
             </button>
           </div>
@@ -281,6 +319,7 @@ export function BillCheck({ today, userId }: { today: string; userId: string }) 
               onClick={() => {
                 try {
                   setForm({ ...EMPTY, ...JSON.parse(saved), away: [] });
+                  itemTyped.current = true;
                   setNote({ error: false, text: "Last month's arrangement filled in. Add any days away." });
                 } catch {}
               }}
@@ -294,7 +333,10 @@ export function BillCheck({ today, userId }: { today: string; userId: string }) 
           <div className="grid grid-cols-[1fr_1fr] gap-2.5">
             <div className="flex flex-col gap-1">
               <label htmlFor="bc-item" className={label}>What comes</label>
-              <input id="bc-item" value={form.item} onChange={(e) => set("item", e.target.value)} placeholder="Milk" className={field} />
+              <input id="bc-item" value={form.item} onChange={(e) => {
+                itemTyped.current = true;
+                set("item", e.target.value);
+              }} placeholder="Milk" className={field} />
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor="bc-unit" className={label}>Counted in</label>

@@ -227,17 +227,19 @@ export function AddFlow({ start, today, todayLabel }: { start: "choose" | "type"
             <span className="text-sm leading-snug font-medium text-muted-ink">Amount, where, and a short note</span>
           </span>
         </button>
+        <Link href="/check" className={`${choice} no-underline hover:text-ink`}>
+          <span className="flex size-16 flex-none items-center justify-center rounded-[18px] bg-cat-bills text-white">
+            <CalendarCheck className="size-8" />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-[22px] leading-tight font-extrabold">Check a monthly bill</span>
+            <span className="text-sm leading-snug font-medium text-muted-ink">Milk, paper or water cans: catch days you were billed but away</span>
+          </span>
+        </Link>
         <button type="button" onClick={() => galleryRef.current?.click()} className="flex min-h-11 items-center gap-2 self-center text-base font-bold text-plum">
           <ImageIcon className="size-5" />
           Pick a photo from gallery
         </button>
-        <Link href="/check" className="flex items-center gap-3 rounded-[14px] border-2 border-dashed border-ink/40 bg-cream px-3.5 py-3 text-ink no-underline hover:border-ink hover:text-ink">
-          <CalendarCheck className="size-6 flex-none text-plum" />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[16px] leading-tight font-extrabold">Check a monthly bill</span>
-            <span className="text-[13px] leading-snug font-medium text-muted-ink">Milk, newspaper or water cans, date by date</span>
-          </span>
-        </Link>
         <p className="mt-auto rounded-[14px] bg-notice px-3.5 py-3 text-sm leading-normal font-medium text-notice-ink">
           You&apos;ll see everything we read and can fix it before anything is saved.
         </p>

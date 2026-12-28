@@ -172,6 +172,11 @@ the conversation. Newest day first.
   Tests: 352+.
 - **Transliterated search (D41):** "tamata" in All spending also finds టమాటా,
   via Sarvam Transliterate into the scripts the user's bills use. Tests: 354.
+- **Bill check made visible (D42):** the builder couldn't find it (it sat at
+  the bottom of Add). Now a tile on Home beside Say it and Type it, a card on Add
+  right after Type it, a plain explanation box at the top of `/check`, and
+  "Try with a sample card": a self-made Nov milk card (`public/demo/milk-card.png`)
+  run through the real Doc AI read and 105B fill-in, ending at "₹310 more".
 
 ### Next (Dec 26 — discuss each with the builder before building)
 

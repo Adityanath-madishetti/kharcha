@@ -487,3 +487,13 @@ the bills use no Indian script. The English names from Translate still match
 as before ("tomato" finds Tomatoes); transliteration covers how people
 actually spell the Telugu word in English.
 
+### D42 — The bill check is a front-door option, with a sample card
+**Dec 28.** Linked only from the bottom of Add, the monthly bill check was
+effectively hidden: the builder looked for it and didn't find it. It now has a
+"Monthly bill" tile on Home beside Say it and Type it, a card on Add straight after Type it, and
+an explanation at the top of `/check` (what it is for, what the vendor's card
+is, what gets checked). "Try with a sample card" fetches a card made for the
+demo (`public/demo/milk-card.png`, served without sign-in) and a matching
+arrangement sentence, and runs both through the same Doc AI and 105B calls a
+real card uses, so a judge without a milk card sees the real feature, not a
+canned result. The card is self-made; no stranger's bill is used.

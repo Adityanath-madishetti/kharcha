@@ -546,6 +546,10 @@ sequenceDiagram
 
 Nothing is saved until the confirm form's Save (D39).
 
+Reached from Home ("Add a kharcha") and from Add, right after Type it (D42).
+"Try with a sample card" sends `public/demo/milk-card.png` and a matching
+sentence through the same two routes, so the sample is a real read.
+
 ## 11. Planned, not built yet
 
 ```mermaid

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AlertTriangle, ChevronRight, Mic, PenLine, ScanLine, Sparkles } from "lucide-react";
+import { AlertTriangle, CalendarCheck, ChevronRight, Mic, PenLine, ScanLine, Sparkles } from "lucide-react";
 import { AccountMenu } from "@/components/kharcha/account-menu";
 import { Band } from "@/components/kharcha/band";
 import { BottomNav } from "@/components/kharcha/bottom-nav";
@@ -153,19 +153,26 @@ export default async function Home() {
             </span>
             <ChevronRight className="size-5 flex-none" strokeWidth={2.2} />
           </Link>
-          <div className="grid grid-cols-2 gap-2.5">
-            <Link href="/add?mode=say" className="flex flex-col items-start gap-2 rounded-[14px] border-2 border-ink bg-cream p-3 text-ink no-underline hover:text-ink">
-              <span className="flex size-[42px] items-center justify-center rounded-xl bg-marigold-soft text-marigold-ink"><Mic className="size-[22px]" /></span>
+          <div className="grid grid-cols-3 gap-2">
+            <Link href="/add?mode=say" className="flex flex-col items-start gap-2 rounded-[14px] border-2 border-ink bg-cream p-2.5 text-ink no-underline hover:text-ink">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-marigold-soft text-marigold-ink"><Mic className="size-[22px]" /></span>
               <span className="flex flex-col">
-                <span className="text-[17px] leading-tight font-extrabold">Say it</span>
-                <span className="text-[13px] leading-snug font-medium text-muted-ink">What you bought and paid</span>
+                <span className="text-[16px] leading-tight font-extrabold">Say it</span>
+                <span className="text-[12.5px] leading-snug font-medium text-muted-ink">What you bought and paid</span>
               </span>
             </Link>
-            <Link href="/add?mode=type" className="flex flex-col items-start gap-2 rounded-[14px] border-2 border-ink bg-cream p-3 text-ink no-underline hover:text-ink">
-              <span className="flex size-[42px] items-center justify-center rounded-xl bg-mint text-mint-ink"><PenLine className="size-[22px]" /></span>
+            <Link href="/add?mode=type" className="flex flex-col items-start gap-2 rounded-[14px] border-2 border-ink bg-cream p-2.5 text-ink no-underline hover:text-ink">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-mint text-mint-ink"><PenLine className="size-[22px]" /></span>
               <span className="flex flex-col">
-                <span className="text-[17px] leading-tight font-extrabold">Type it</span>
-                <span className="text-[13px] leading-snug font-medium text-muted-ink">Amount and a short note</span>
+                <span className="text-[16px] leading-tight font-extrabold">Type it</span>
+                <span className="text-[12.5px] leading-snug font-medium text-muted-ink">Amount and a short note</span>
+              </span>
+            </Link>
+            <Link href="/check" className="flex flex-col items-start gap-2 rounded-[14px] border-2 border-ink bg-cream p-2.5 text-ink no-underline hover:text-ink">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-cat-bills text-white"><CalendarCheck className="size-[22px]" /></span>
+              <span className="flex flex-col">
+                <span className="text-[16px] leading-tight font-extrabold">Monthly bill</span>
+                <span className="text-[12.5px] leading-snug font-medium text-muted-ink">Milk, paper, water cans</span>
               </span>
             </Link>
           </div>
