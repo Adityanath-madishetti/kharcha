@@ -4,6 +4,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Mic, Square, X } from "lucide-react";
 
 // Hold a short voice note, send it to Saaras (/api/speech), hand back the text.
+// With `endpoint` + `onBody` it posts to another voice route instead (Say it
+// sends the clip to /api/receipts/speak, which uses Sarvam Dictate) and hands
+// back that route's whole JSON reply.
 // Saaras's REST limit is 30 seconds, so recording stops itself at 30 s and the
 // time left is always on screen. The text goes back to a box the user can edit:
 // nothing is acted on straight from speech.
@@ -33,18 +36,28 @@ const noop = () => () => {};
 
 type Phase = "idle" | "starting" | "recording" | "sending";
 
+type Reply = Record<string, unknown>;
+
 export function VoiceButton({
   onText,
+  onBody,
   onError,
   onBusy,
   disabled,
   label = "Speak it",
+  endpoint = "/api/speech",
+  sendingLabel = "Saaras is writing it down…",
+  className,
 }: {
-  onText: (text: string, language: string | null) => void;
-  onError: (message: string | null) => void;
+  onText?: (text: string, language: string | null) => void;
+  onBody?: (body: Reply) => void; // the route's reply, for routes that return more than text
+  onError: (message: string | null, body?: Reply) => void; // body: a failed reply, e.g. with what was heard
   onBusy?: (busy: boolean) => void; // recording or transcribing: the form should hold still
   disabled?: boolean;
   label?: string;
+  endpoint?: string;
+  sendingLabel?: string;
+  className?: string;
 }) {
   const supported = useSyncExternalStore(noop, canRecord, () => false);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -80,12 +93,20 @@ export function VoiceButton({
       const ext = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
       const form = new FormData();
       form.append("audio", blob, `note.${ext}`);
-      const res = await fetch("/api/speech", { method: "POST", body: form });
-      const body = await res.json().catch(() => null);
-      if (!res.ok || typeof body?.text !== "string") throw new Error(body?.error || "Couldn't turn that into text just now. Try again, or type it.");
-      onText(body.text, typeof body.language === "string" ? body.language : null);
-    } catch (e) {
-      onError((e as Error).message);
+      const res = await fetch(endpoint, { method: "POST", body: form });
+      const body = (await res.json().catch(() => null)) as Reply | null;
+      const fallback = "Couldn't turn that into text just now. Try again, or type it.";
+      if (!res.ok || !body) {
+        onError(typeof body?.error === "string" ? body.error : fallback, body ?? undefined);
+      } else if (onBody) {
+        onBody(body);
+      } else if (typeof body.text === "string") {
+        onText?.(body.text, typeof body.language === "string" ? body.language : null);
+      } else {
+        onError(fallback);
+      }
+    } catch {
+      onError("Couldn't reach Kharcha. Check your connection and try again.");
     } finally {
       setPhase("idle");
     }
@@ -178,10 +199,10 @@ export function VoiceButton({
       type="button"
       onClick={start}
       disabled={disabled || phase !== "idle"}
-      className="inline-flex h-12 items-center justify-center gap-2 rounded-[14px] border-2 border-plum bg-white px-4 text-[16px] font-extrabold text-plum transition hover:bg-blush/40 active:translate-y-px disabled:opacity-60"
+      className={className ?? "inline-flex h-12 items-center justify-center gap-2 rounded-[14px] border-2 border-plum bg-white px-4 text-[16px] font-extrabold text-plum transition hover:bg-blush/40 active:translate-y-px disabled:opacity-60"}
     >
       <Mic className="size-5" aria-hidden="true" />
-      {phase === "starting" ? "Starting mic…" : phase === "sending" ? "Saaras is writing it down…" : label}
+      {phase === "starting" ? "Starting mic…" : phase === "sending" ? sendingLabel : label}
     </button>
   );
 }

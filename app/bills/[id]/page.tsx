@@ -21,7 +21,9 @@ export default async function BillPage({ params }: PageProps<"/bills/[id]">) {
   const how =
     r.source === "manual"
       ? { title: "Typed in", note: "Entered by hand" }
-      : { title: "Added by photo", note: `${SOURCE_LABEL[r.source_type ?? ""] ?? "Bill"}, checked by you` };
+      : r.source === "voice"
+        ? { title: "Said out loud", note: "Heard by Sarvam Dictate, checked by you" }
+        : { title: "Added by photo", note: `${SOURCE_LABEL[r.source_type ?? ""] ?? "Bill"}, checked by you` };
 
   return (
     <Screen>

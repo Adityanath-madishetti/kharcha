@@ -7,7 +7,7 @@ import { BottomNav } from "@/components/kharcha/bottom-nav";
 import { BudgetForm } from "@/components/kharcha/budget-form";
 import { EntryRow } from "@/components/kharcha/entry-row";
 import { GuestStrip } from "@/components/kharcha/guest-strip";
-import { Screen, Soon, inr } from "@/components/kharcha/ui";
+import { Screen, inr } from "@/components/kharcha/ui";
 import { effectiveDate, monthName, relativeDay } from "@/lib/dates";
 import { loadHome } from "@/lib/khata";
 import { loadOvercharge } from "@/lib/prices";
@@ -154,13 +154,13 @@ export default async function Home() {
             <ChevronRight className="size-5 flex-none" strokeWidth={2.2} />
           </Link>
           <div className="grid grid-cols-2 gap-2.5">
-            <div aria-disabled="true" className="flex cursor-not-allowed flex-col items-start gap-2 rounded-[14px] border-2 border-ink bg-cream p-3 opacity-60">
+            <Link href="/add?mode=say" className="flex flex-col items-start gap-2 rounded-[14px] border-2 border-ink bg-cream p-3 text-ink no-underline hover:text-ink">
               <span className="flex size-[42px] items-center justify-center rounded-xl bg-marigold-soft text-marigold-ink"><Mic className="size-[22px]" /></span>
               <span className="flex flex-col">
                 <span className="text-[17px] leading-tight font-extrabold">Say it</span>
-                <span className="text-[13px] leading-snug font-medium text-muted-ink">Coming soon</span>
+                <span className="text-[13px] leading-snug font-medium text-muted-ink">What you bought and paid</span>
               </span>
-            </div>
+            </Link>
             <Link href="/add?mode=type" className="flex flex-col items-start gap-2 rounded-[14px] border-2 border-ink bg-cream p-3 text-ink no-underline hover:text-ink">
               <span className="flex size-[42px] items-center justify-center rounded-xl bg-mint text-mint-ink"><PenLine className="size-[22px]" /></span>
               <span className="flex flex-col">
@@ -222,10 +222,10 @@ function QuickAdd() {
         <span className="flex size-11 items-center justify-center rounded-xl bg-plum text-white"><ScanLine className="size-6" /></span>
         Snap a bill
       </Link>
-      <div aria-disabled="true" className={`${tile} cursor-not-allowed text-center leading-tight opacity-60`}>
+      <Link href="/add?mode=say" className={tile}>
         <span className="flex size-11 items-center justify-center rounded-xl bg-marigold text-plum-deep"><Mic className="size-6" /></span>
-        <span>Say it<br /><Soon>soon</Soon></span>
-      </div>
+        Say it
+      </Link>
       <Link href="/add?mode=type" className={tile}>
         <span className="flex size-11 items-center justify-center rounded-xl bg-teal text-white"><PenLine className="size-6" /></span>
         Type it

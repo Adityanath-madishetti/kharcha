@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Check, Plus, X } from "lucide-react";
+import { AlertTriangle, Check, Mic, Plus, X } from "lucide-react";
 import { saveReceipt, updateReceipt } from "@/app/actions";
 import { type DraftItem, type DraftReceipt, SOURCE_LABEL } from "@/lib/receipts";
 import { CATEGORIES, isCategory } from "@/lib/categories";
@@ -26,7 +26,9 @@ type Row = {
 // Row keys only need to be unique on the page; a module counter is enough.
 let keySeq = 0;
 
-type Mode = { kind: "new"; source: "photo" | "manual" } | { kind: "edit"; id: string };
+// heard: for a spoken entry, what Sarvam Dictate heard, shown above the form.
+// dropped: amounts Dictate wrote that weren't in what was heard, so left blank.
+type Mode = { kind: "new"; source: "photo" | "manual" | "voice"; heard?: string; dropped?: number } | { kind: "edit"; id: string };
 
 const toNum = (s: string) => {
   const n = Number(s.replace(/[,₹\s]/g, ""));
@@ -204,6 +206,7 @@ export function ReceiptForm({
     setError(null);
     if (totalNum == null || totalNum <= 0) {
       setError(total.trim() ? "Enter the total as a number, like 780." : "Add the total amount before saving.");
+      document.getElementById("f-total")?.focus();
       return;
     }
     if (hasGap && !scanned && !force) {
@@ -249,6 +252,25 @@ export function ReceiptForm({
   return (
     <>
       <div className="flex flex-1 flex-col gap-4 px-5 pt-1.5">
+        {mode.kind === "new" && mode.source === "voice" && (
+          <figure className="flex items-start gap-3 rounded-[14px] border-2 border-ink bg-white p-3">
+            <span className="flex size-10 flex-none items-center justify-center rounded-[12px] bg-marigold text-plum-deep" aria-hidden="true">
+              <Mic className="size-5" />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <figcaption className="text-[13px] font-bold text-muted-ink">You said</figcaption>
+              <blockquote className="text-[16px] leading-snug font-semibold [overflow-wrap:anywhere] text-ink">“{mode.heard}”</blockquote>
+              <span className={`text-sm ${mode.dropped ? "font-semibold text-notice-ink" : "text-muted-ink"}`}>
+                {mode.dropped
+                  ? `Didn't catch ${mode.dropped === 1 ? "one price" : "some prices"} clearly, so ${mode.dropped === 1 ? "it's" : "they're"} left blank. Add ${mode.dropped === 1 ? "it" : "them"} below.`
+                  : (initial.items?.length ?? 0) > 0
+                    ? `${initial.items!.length} item${initial.items!.length === 1 ? "" : "s"} heard. Check the amounts before saving.`
+                    : "Check the amount before saving."}
+              </span>
+            </div>
+          </figure>
+        )}
+
         {scanned && (
           <div className="flex items-center gap-3.5 rounded-[14px] border-2 border-ink bg-white p-2.5">
             {preview ? (
@@ -359,7 +381,7 @@ export function ReceiptForm({
             </p>
           )}
           {rows.length > 0 && (
-            <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_58px_76px_44px] gap-1.5 text-xs font-bold text-muted-ink">
+            <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_72px_76px_44px] gap-1.5 text-xs font-bold text-muted-ink">
               <span>Item</span>
               <span>Qty</span>
               <span className="text-right">Amount</span>
@@ -370,7 +392,7 @@ export function ReceiptForm({
             {rows.map((r, idx) => (
               <div
                 key={r.key}
-                className="grid grid-cols-[minmax(0,1fr)_58px_76px_44px] items-center gap-x-1.5 gap-y-1 border-b-[1.5px] border-dashed border-line py-1.5 last:border-b-0"
+                className="grid grid-cols-[minmax(0,1fr)_72px_76px_44px] items-center gap-x-1.5 gap-y-1 border-b-[1.5px] border-dashed border-line py-1.5 last:border-b-0"
               >
                 <input
                   aria-label={`Item ${idx + 1} name${showEn ? " in English" : ""}`}

@@ -6,13 +6,15 @@ import { Check, ChevronLeft, ImageIcon, Mic, PenLine, ScanLine, X } from "lucide
 import type { DraftReceipt } from "@/lib/receipts";
 import { Band } from "./band";
 import { ReceiptForm } from "./receipt-form";
-import { btn, Soon } from "./ui";
+import { VoiceButton } from "./voice-button";
+import { btn } from "./ui";
 
 type State =
   | { kind: "choose" }
   | { kind: "reading"; preview: string | null; startedAt: number }
   | { kind: "error"; preview: string | null; title: string; message: string; tips: boolean }
-  | { kind: "confirm"; source: "photo" | "manual"; preview: string | null; draft: DraftReceipt };
+  | { kind: "speak"; error: string | null; heard: string | null }
+  | { kind: "confirm"; source: "photo" | "manual" | "voice"; preview: string | null; draft: DraftReceipt; heard?: string; dropped?: number };
 
 // Phone photos are often 5–12 MB; Vercel caps request bodies at 4.5 MB.
 // Re-encode to a JPEG with a 2000px long edge, which keeps handwriting legible.
@@ -36,10 +38,14 @@ async function shrink(file: File): Promise<Blob> {
 
 const closeIcon = <X className="size-6" strokeWidth={2.2} />;
 
-export function AddFlow({ startTyping, today, todayLabel }: { startTyping: boolean; today: string; todayLabel: string }) {
+export function AddFlow({ start, today, todayLabel }: { start: "choose" | "type" | "say"; today: string; todayLabel: string }) {
   const blank: DraftReceipt = { date: today, items: [] };
   const [state, setState] = useState<State>(
-    startTyping ? { kind: "confirm", source: "manual", preview: null, draft: blank } : { kind: "choose" },
+    start === "type"
+      ? { kind: "confirm", source: "manual", preview: null, draft: blank }
+      : start === "say"
+        ? { kind: "speak", error: null, heard: null }
+        : { kind: "choose" },
   );
   const cameraRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -97,17 +103,23 @@ export function AddFlow({ startTyping, today, todayLabel }: { startTyping: boole
 
   if (state.kind === "confirm") {
     const typed = state.source === "manual";
+    const spoken = state.source === "voice";
     return (
       <>
         <Band
           title={typed ? "Type a kharcha" : "Check before saving"}
-          subtitle={typed ? "Amount is all you need" : "Read from your photo · fix anything wrong"}
+          subtitle={typed ? "Amount is all you need" : spoken ? "From what you said · fix anything wrong" : "Read from your photo · fix anything wrong"}
           left={
             <button
               type="button"
               aria-label="Back"
               onClick={() => {
-                if (typed || window.confirm("Discard what was read from this bill?")) setState({ kind: "choose" });
+                if (typed) return setState({ kind: "choose" });
+                if (spoken) {
+                  if (window.confirm("Discard what was heard?")) setState({ kind: "speak", error: null, heard: null });
+                  return;
+                }
+                if (window.confirm("Discard what was read from this bill?")) setState({ kind: "choose" });
               }}
               className={btn.icon}
             >
@@ -115,7 +127,30 @@ export function AddFlow({ startTyping, today, todayLabel }: { startTyping: boole
             </button>
           }
         />
-        <ReceiptForm initial={state.draft} mode={{ kind: "new", source: state.source }} preview={state.preview} />
+        <ReceiptForm initial={state.draft} mode={{ kind: "new", source: state.source, heard: state.heard, dropped: state.dropped }} preview={state.preview} />
+      </>
+    );
+  }
+
+  if (state.kind === "speak") {
+    return (
+      <>
+        <Band
+          title="Say it"
+          subtitle="Any Indian language, or English"
+          left={
+            <button type="button" aria-label="Back" onClick={() => setState({ kind: "choose" })} className={btn.icon}>
+              <ChevronLeft className="size-6" strokeWidth={2.2} />
+            </button>
+          }
+        />
+        <Speak
+          error={state.error}
+          heard={state.heard}
+          onDraft={(draft, heard, dropped) => setState({ kind: "confirm", source: "voice", preview: null, draft, heard, dropped })}
+          onError={(error, heard) => setState({ kind: "speak", error, heard })}
+          onType={() => setState({ kind: "confirm", source: "manual", preview: null, draft: blank })}
+        />
       </>
     );
   }
@@ -193,15 +228,15 @@ export function AddFlow({ startTyping, today, todayLabel }: { startTyping: boole
             <span className="text-sm leading-snug font-medium text-muted-ink">Printed bill, handwritten slip or a UPI screenshot</span>
           </span>
         </button>
-        <div aria-disabled="true" className={`${choice} cursor-not-allowed opacity-60 shadow-none`}>
+        <button type="button" onClick={() => setState({ kind: "speak", error: null, heard: null })} className={choice}>
           <span className="flex size-16 flex-none items-center justify-center rounded-[18px] bg-marigold text-plum-deep">
             <Mic className="size-8" />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[22px] leading-tight font-extrabold">Say it <Soon /></span>
+            <span className="text-[22px] leading-tight font-extrabold">Say it</span>
             <span className="text-sm leading-snug font-medium text-muted-ink">“Auto to office, forty rupees”, in Telugu, Hindi or English</span>
           </span>
-        </div>
+        </button>
         <button type="button" onClick={() => setState({ kind: "confirm", source: "manual", preview: null, draft: blank })} className={choice}>
           <span className="flex size-16 flex-none items-center justify-center rounded-[18px] bg-teal text-white">
             <PenLine className="size-8" />
@@ -220,6 +255,75 @@ export function AddFlow({ startTyping, today, todayLabel }: { startTyping: boole
         </p>
       </main>
     </>
+  );
+}
+
+// What a person might say. Shown in their own script: these are the kinds of
+// sentences Dictate is built for, prices and all.
+const EXAMPLES = [
+  { text: "రైతు బజార్‌లో టమాటాలు 2 కిలోలు 80 రూపాయలు, ఉల్లిపాయలు 40", en: "Rythu Bazar: tomatoes 2 kg ₹80, onions ₹40" },
+  { text: "कल ऑटो में 60 रुपये दिए", en: "Paid ₹60 for an auto yesterday" },
+  { text: "Swiggy biryani 320 rupees", en: null },
+];
+
+function Speak({
+  error,
+  heard,
+  onDraft,
+  onError,
+  onType,
+}: {
+  error: string | null;
+  heard: string | null;
+  onDraft: (draft: DraftReceipt, heard: string, dropped: number) => void;
+  onError: (message: string | null, heard: string | null) => void;
+  onType: () => void;
+}) {
+  return (
+    <main className="flex flex-1 flex-col gap-4 px-5 pt-1.5 pb-6">
+      <p className="text-[17px] leading-snug font-semibold">
+        Say what you bought, where, and what you paid. Up to 30 seconds.
+      </p>
+      <ul className="flex flex-col gap-2" aria-label="Things you could say">
+        {EXAMPLES.map((e) => (
+          <li key={e.text} className="rounded-[14px] border-2 border-edge bg-white px-3.5 py-2.5">
+            <span className="block text-[16px] leading-snug font-semibold text-ink">“{e.text}”</span>
+            {e.en && <span className="block text-sm text-muted-ink">{e.en}</span>}
+          </li>
+        ))}
+      </ul>
+
+      {error && (
+        <div role="alert" className="flex flex-col gap-1.5 rounded-[14px] border-[1.5px] border-notice-edge bg-notice px-3.5 py-3 text-notice-ink">
+          <p className="text-[15px] leading-snug font-bold">{error}</p>
+          {heard && <p className="text-[15px] leading-snug">Heard: “{heard}”</p>}
+        </div>
+      )}
+
+      <div className="mt-auto flex flex-col gap-2.5">
+        <VoiceButton
+          endpoint="/api/receipts/speak"
+          label={error ? "Try again" : "Tap and speak"}
+          sendingLabel="Writing down what you said…"
+          className={`${btn.primary} disabled:opacity-60`}
+          onBody={(body) => {
+            const draft = body.receipt as DraftReceipt | undefined;
+            const said = typeof body.heard === "string" ? body.heard : "";
+            if (draft && said) onDraft(draft, said, typeof body.dropped === "number" ? body.dropped : 0);
+            else onError("Couldn't make a bill from that. Try again, or type it.", said || null);
+          }}
+          onError={(message, body) => {
+            if (message === null) return onError(null, null);
+            onError(message, typeof body?.heard === "string" ? body.heard : null);
+          }}
+        />
+        <button type="button" onClick={onType} className={btn.outline}>
+          <PenLine className="size-5" strokeWidth={2.2} />
+          Type it instead
+        </button>
+        <p className="text-center text-sm text-muted-ink">Nothing is saved until you check it on the next screen.</p>
+      </div>
+    </main>
   );
 }
 

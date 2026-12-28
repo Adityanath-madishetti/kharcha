@@ -10,7 +10,7 @@ import { cardProblem, cleanCard, MAX_CARDS, MAX_TEXT, type Card } from "@/lib/kn
 export type SaveResult = { ok: true; id: string } | { ok: false; error: string };
 export type SimpleResult = { ok: true } | { ok: false; error: string };
 
-const SOURCES = ["photo", "manual"] as const;
+const SOURCES = ["photo", "manual", "voice"] as const;
 type Source = (typeof SOURCES)[number];
 
 const EXPIRED = "Your session expired. Sign in again.";

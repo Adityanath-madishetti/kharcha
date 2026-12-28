@@ -8,7 +8,7 @@ export default async function AddPage({ searchParams }: PageProps<"/add">) {
   const label = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "long" }).format(new Date());
   return (
     <Screen>
-      <AddFlow startTyping={mode === "type"} today={today} todayLabel={label} />
+      <AddFlow start={mode === "type" ? "type" : mode === "say" ? "say" : "choose"} today={today} todayLabel={label} />
     </Screen>
   );
 }
