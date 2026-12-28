@@ -408,7 +408,7 @@ describe("a finished month", () => {
   it("is quiet when it ended inside", () => {
     const f = analyse(base({ today: "2026-11-30", budget: 30000, closed: true, receipts: daily("2026-11", 1, 30, 600) }));
     expect(f.driver).toBeNull();
-    expect(quietNote(f)).toMatch(/^The month ended inside/);
+    expect(quietNote(f)).toMatch(/^The month ended ₹12,000 inside what you could spend/);
   });
 });
 

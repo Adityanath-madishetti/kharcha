@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leftToSpend, parseRupees } from "@/lib/budget";
+import { capAlert, leftToSpend, parseRupees } from "@/lib/budget";
 
 describe("leftToSpend", () => {
   it("is budget minus spent, with a per-day allowance", () => {
@@ -35,4 +35,18 @@ describe("parseRupees", () => {
   it.each(["", "abc", "-500", "1e9", "12.345", "30 000 rupees", "0x1F"])("rejects %j", (input) =>
     expect(parseRupees(input)).toBeNull(),
   );
+});
+
+describe("capAlert", () => {
+  const caps = [{ label: "Eating out", category: "dining", amount: 3000 }, { label: "Groceries", category: "groceries", amount: 4000 }];
+  it("a cap nearly used up (demo: ₹2,852 of ₹3,000)", () => {
+    expect(capAlert(caps, new Map([["dining", 2852], ["groceries", 1900]]))).toEqual({ label: "Eating out", limit: 3000, spent: 2852, over: false });
+  });
+  it("a cap passed outranks one nearly used", () => {
+    expect(capAlert(caps, new Map([["dining", 2900], ["groceries", 4100]]))?.label).toBe("Groceries");
+  });
+  it("quiet while every cap has room", () => {
+    expect(capAlert(caps, new Map([["dining", 1000]]))).toBeNull();
+    expect(capAlert([], new Map())).toBeNull();
+  });
 });

@@ -12,7 +12,7 @@
 // - Every card has a minimum amount of data. Below it the card stays hidden or
 //   says it's too early; it never guesses from one or two bills.
 
-import { spendByCategory, categoryLabel, isCategory, type CategoryKey } from "./categories";
+import { spendByCategory, categoryLabel, isCategory, mainCategory, type CategoryKey } from "./categories";
 import { median, parseQuantity, priceFlag, type Purchase } from "./pricing";
 import { leftToSpend } from "./budget";
 import { monthName } from "./dates";
@@ -220,6 +220,8 @@ export type ItemMove = {
   fromPrice: number | null; // prices changed: (p_now − p_before) × q_now
   fromQuantity: number | null; // bought more or less: p_before × (q_now − q_before)
 };
+// The shop behind a rise, when it is more visits rather than dearer ones.
+export type ShopMove = { name: string; billsNow: number; billsBefore: number; avgNow: number; avgBefore: number };
 export type Moved = {
   category: CategoryKey;
   categoryLabel: string;
@@ -227,7 +229,13 @@ export type Moved = {
   before: number;
   rise: number;
   items: ItemMove[]; // empty when there isn't enough itemised data
+  shop: ShopMove | null; // the shop whose visits rose most (e.g. Swiggy, 8 orders against 4)
+  fees: { now: number; before: number } | null; // delivery, platform, packaging and similar charges in that category
 };
+
+export const SHOP_MIN_EXTRA_BILLS = 2;
+export const FEES_MIN = 50;
+const FEE = /\b(fees?|charges?|surcharge|delivery|packaging|packing|convenience|platform|service charge|tip)\b/i;
 
 export function moved(input: AnalysisInput): Moved | null {
   const m = monthOf(input.today);
@@ -254,7 +262,44 @@ export function moved(input: AnalysisInput): Moved | null {
     before: round2(beforeBy.get(cat) ?? 0),
     rise: Math.round(best.rise),
     items: itemMoves(now, before, cat),
+    shop: shopMove(now, before, cat),
+    fees: feesIn(now, before, cat),
   };
+}
+
+// More visits to one shop, counted on bills that mostly fall in the category.
+function shopMove(now: AReceipt[], before: AReceipt[], cat: string): ShopMove | null {
+  const byShop = (rs: AReceipt[]) => {
+    const g = new Map<string, { name: string; bills: number; total: number }>();
+    for (const r of rs) {
+      if (!r.merchant || mainCategory(r.items, r.category) !== cat) continue;
+      const k = r.merchant.trim().toLowerCase();
+      const e = g.get(k) ?? { name: r.merchant.trim(), bills: 0, total: 0 };
+      e.bills++;
+      e.total += Number(r.total) || 0;
+      g.set(k, e);
+    }
+    return g;
+  };
+  const gNow = byShop(now);
+  const gBefore = byShop(before);
+  let best: ShopMove | null = null;
+  for (const [k, e] of gNow) {
+    const b = gBefore.get(k);
+    if (!b || e.bills - b.bills < SHOP_MIN_EXTRA_BILLS) continue; // a new shop isn't "more often"
+    const cand = { name: e.name, billsNow: e.bills, billsBefore: b.bills, avgNow: Math.round(e.total / e.bills), avgBefore: Math.round(b.total / b.bills) };
+    if (!best || cand.billsNow - cand.billsBefore > best.billsNow - best.billsBefore) best = cand;
+  }
+  return best;
+}
+
+// Charges on top of what was bought: delivery, platform, packaging fees.
+function feesIn(now: AReceipt[], before: AReceipt[], cat: string): { now: number; before: number } | null {
+  const sum = (rs: AReceipt[]) =>
+    rs.reduce((s, r) => s + r.items.filter((i) => i.category === cat && FEE.test(i.name)).reduce((t, i) => t + (Number(i.amount) || 0), 0), 0);
+  const n = Math.round(sum(now));
+  const b = Math.round(sum(before));
+  return n >= FEES_MIN && n > b ? { now: n, before: b } : null;
 }
 
 function itemMoves(now: AReceipt[], before: AReceipt[], cat: string): ItemMove[] {
@@ -309,7 +354,7 @@ export const OVERPAID_MIN_TOTAL = 100;
 
 export type Overpaid = {
   total: number; // rupees more than usual this month, across items
-  items: number; // how many lines
+  items: number; // how many purchases (lines) cost more than usual
   top: { name: string; shop: string | null; paid: number; usual: number; per: string; extra: number; usualShop: string | null };
   others: string[]; // other items that cost more than usual, up to 4
 };
@@ -523,7 +568,10 @@ export function analyse(input: AnalysisInput): Findings {
     else if (cap.state === "pace_over") candidates.push({ kind: "cap", amount: Math.round(cap.spent - cap.evenToday), cap });
   }
   if (op) candidates.push({ kind: "overpaid", amount: op.total });
-  if (mv) candidates.push({ kind: "moved", amount: mv.rise });
+  // A category rising inside a month where day-to-day spending fell overall
+  // and the budget held is not worth a note (stay quiet on a good month).
+  const spendingFell = p.lastSameDay != null && p.flexSpent < p.lastSameDay;
+  if (mv && !spendingFell) candidates.push({ kind: "moved", amount: mv.rise });
   const budgetTrouble: Driver | null =
     (p.state === "over" || p.state === "closed") && p.projectedShort
       ? { kind: "over_budget", amount: p.projectedShort }
@@ -576,12 +624,12 @@ export function noteFacts(f: Findings): string[] {
   const p = f.pace;
   if (d.kind === "over_budget") {
     lines.push(f.closed ? `${monthName(f.month.start)} ended ${inr(p.projectedShort!)} over what you could spend` : `you have already spent ${inr(p.projectedShort!)} more than you can spend this month`);
-    if (f.moved) lines.push(movedLine(f.moved, f));
+    if (f.moved) lines.push(movedWithShop(f.moved, f));
   } else if (d.kind === "runs_out") {
     lines.push(`the money you have left runs out around the ${ordinal(p.runOutDay!)}, at your day-to-day spending pace so far`);
     lines.push(`by the end of the month you would be about ${inr(p.projectedShort!)} short`);
     if (p.goalAtRisk) lines.push(p.goalAtRisk >= p.projectedShort! ? "all of that would come out of this month's goal saving" : `${inr(p.goalAtRisk)} of that would come out of this month's goal saving`);
-    if (f.moved) lines.push(movedLine(f.moved, f));
+    if (f.moved) lines.push(movedWithShop(f.moved, f));
   } else if (d.kind === "cap") {
     const c = d.cap;
     if (c.state === "over") lines.push(`${c.categoryLabel}: ${inr(c.spent)} spent, past the ${inr(c.cap)} limit you set for the month`);
@@ -589,7 +637,7 @@ export function noteFacts(f: Findings): string[] {
     if (f.moved && f.moved.category === c.category && f.moved.items[0]) lines.push(itemLine(f.moved.items[0]));
   } else if (d.kind === "overpaid") {
     const o = f.overpaid!;
-    lines.push(`this month you paid ${inr(o.total)} more than your usual prices, across ${o.items} item${o.items === 1 ? "" : "s"}`);
+    lines.push(`this month you paid ${inr(o.total)} more than your usual prices, across ${o.items} purchase${o.items === 1 ? "" : "s"}`);
     const t = o.top;
     lines.push(
       `the biggest: ${t.name}${t.shop ? ` at ${t.shop}` : ""}, ${inr(t.paid)}${t.per} against your usual ${inr(t.usual)}${t.per}` +
@@ -597,9 +645,36 @@ export function noteFacts(f: Findings): string[] {
     );
   } else if (d.kind === "moved") {
     lines.push(movedLine(f.moved!, f));
-    for (const it of f.moved!.items) lines.push(itemLine(it));
+    const shop = shopLines(f.moved!);
+    // The shop story explains the rise better than item lines that only repeat it.
+    if (shop.length) lines.push(...shop);
+    else for (const it of f.moved!.items) lines.push(itemLine(it));
   }
   return lines;
+}
+
+// In a budget note the rise is context, so it stays one line: the category,
+// and the shop behind it when there is one.
+function movedWithShop(m: Moved, f: Findings) {
+  const s = m.shop;
+  if (!s) return movedLine(m, f);
+  const same = Math.abs(s.avgNow - s.avgBefore) <= Math.max(10, s.avgBefore * 0.05);
+  return `${movedLine(m, f)}, mostly from ${s.billsNow} ${s.name} orders against ${s.billsBefore}${same ? `, at about ${inr(s.avgNow)} each both times` : ""}`;
+}
+
+// "Swiggy: 8 orders against 4, about ₹309 each both times" and the fees.
+function shopLines(m: Moved): string[] {
+  const out: string[] = [];
+  const s = m.shop;
+  if (s) {
+    const same = Math.abs(s.avgNow - s.avgBefore) <= Math.max(10, s.avgBefore * 0.05);
+    out.push(
+      `${s.name}: ${s.billsNow} orders against ${s.billsBefore}, ` +
+        (same ? `about ${inr(s.avgNow)} each both times, so the rise is from ordering more often, not higher prices` : `about ${inr(s.avgNow)} each against ${inr(s.avgBefore)}`),
+    );
+  }
+  if (m.fees) out.push(`delivery, platform and other fees in ${m.categoryLabel}: ${inr(m.fees.now)} against ${inr(m.fees.before)}`);
+  return out;
 }
 
 function movedLine(m: Moved, f: Findings) {
@@ -655,7 +730,8 @@ export function plainNote(f: Findings): string {
     case "moved": {
       const m = f.moved!;
       const top = m.items[0];
-      return `${m.categoryLabel} is up: ${inr(m.now)} against ${inr(m.before)} ${f.closed ? `in ${monthName(f.month.prevStart)}` : "by this day last month"}.${top ? ` Mostly ${top.name}.` : ""}`;
+      const shop = m.shop ? ` ${m.shop.name}: ${m.shop.billsNow} orders against ${m.shop.billsBefore}.` : top ? ` Mostly ${top.name}.` : "";
+      return `${m.categoryLabel} is up: ${inr(m.now)} against ${inr(m.before)} ${f.closed ? `in ${monthName(f.month.prevStart)}` : "by this day last month"}.${shop}`;
     }
   }
 }
@@ -664,7 +740,11 @@ export function plainNote(f: Findings): string {
 export function quietNote(f: Findings): string {
   const p = f.pace;
   if (p.state === "no_budget") return f.closed ? "There was no budget set for this month." : "Set this month's budget on Home to see your pace.";
-  if (p.state === "closed") return "The month ended inside what you could spend, and nothing stands out.";
+  if (p.state === "closed") {
+    return p.left != null && p.left > 0
+      ? `The month ended ${inr(p.left)} inside what you could spend, and nothing stands out.`
+      : "The month ended inside what you could spend, and nothing stands out.";
+  }
   if (p.state === "early") return p.entries === 0 ? "Nothing logged this month yet." : "Too early in the month to read a pace. Keep logging.";
   return "On track: at this pace the month ends with money left, and nothing stands out.";
 }

@@ -24,7 +24,7 @@ Rules:
 - 2 or 3 short sentences, under 45 words. With only one or two facts, one or two sentences are enough. Never add a sentence that only restates or comments on the facts.${
     closed ? "\n- This month is over. Write in the past tense, and never say \"this month\"." : ""
   }
-- Lead with the main point. If the facts name a category or item behind it, mention it plainly.
+- The first fact is the main point: start with it, and never leave it out. If the facts name a category, item or shop behind it, mention it plainly.
 - Months are named in the facts; keep them as months. Nothing here is about last year.
 - Use only the figures in the facts, written exactly as given, with ₹ and digits. Never calculate, add, round or invent any number, date or percentage.
 - Don't explain why they spent; you don't know. Don't guess at weekends, habits or reasons.

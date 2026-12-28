@@ -318,6 +318,25 @@ function Moved({ f }: { f: Findings }) {
           <span className="text-sm text-muted-ink">vs {r0(m.before)}</span>
         </span>
       </div>
+      {(m.shop || m.fees) && (
+        <div className="flex flex-col gap-1 rounded-[14px] border-2 border-dashed border-line px-3 py-2.5 text-[15px] leading-snug">
+          {m.shop && (
+            <p>
+              <b>{m.shop.name}</b>: <b className="tabular-nums">{m.shop.billsNow}</b> orders against <span className="tabular-nums">{m.shop.billsBefore}</span>
+              <span className="text-muted-ink tabular-nums">
+                {Math.abs(m.shop.avgNow - m.shop.avgBefore) <= Math.max(10, m.shop.avgBefore * 0.05)
+                  ? `, about ${r0(m.shop.avgNow)} each both times. More often, not dearer.`
+                  : `, about ${r0(m.shop.avgNow)} each against ${r0(m.shop.avgBefore)}.`}
+              </span>
+            </p>
+          )}
+          {m.fees && (
+            <p className="text-muted-ink">
+              Delivery and other fees: <b className="text-ink tabular-nums">{r0(m.fees.now)}</b> against <span className="tabular-nums">{r0(m.fees.before)}</span>
+            </p>
+          )}
+        </div>
+      )}
       {anySplit && (
         <div className="flex gap-4 text-[13px] font-semibold text-muted-ink">
           <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-3.5 rounded-[3px] border-[1.5px] border-ink bg-marigold-soft" />Higher price</span>
@@ -372,7 +391,7 @@ function Overpaid({ f }: { f: Findings }) {
     <section aria-label="Paid more than usual" className={card}>
       <h2 className="text-[19px] leading-tight font-extrabold text-plum">Paid more than usual</h2>
       <p className="text-[17px] font-semibold">
-        <b className="text-[22px] tabular-nums">{r0(o.total)} more</b> than your usual on {o.items} item{o.items === 1 ? "" : "s"}
+        <b className="text-[22px] tabular-nums">{r0(o.total)} more</b> than your usual on {o.items} purchase{o.items === 1 ? "" : "s"}
       </p>
       <div className="flex flex-col gap-2 rounded-[14px] bg-notice p-3 text-notice-ink">
         <span className="text-[17px] font-extrabold">{cap1(t.name)}</span>

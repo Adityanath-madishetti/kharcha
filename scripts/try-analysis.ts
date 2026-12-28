@@ -3,6 +3,8 @@
 //   npm run try:analysis
 import { analyse, noteFacts, type AnalysisInput, type AReceipt } from "../lib/analysis";
 import { writeNote } from "../lib/sarvam/analysis";
+import { buildDemoSeed, DEMO_BUDGET } from "../lib/demo-seed";
+import { summarize, type KnowledgeRow } from "../lib/knowledge";
 
 let n = 0;
 const bill = (date: string, total: number, o: Partial<AReceipt> = {}): AReceipt => ({
@@ -25,6 +27,22 @@ const scenarios: [string, AnalysisInput][] = [
   ["good month", { today: "2026-12-20", budget: 30000, committed: 0, setAside: 0, targets: [],
     receipts: [...days("2026-11", 20, 300, "dining"), ...days("2026-12", 20, 280, "dining")] }],
 ];
+
+// The demo account itself, as a judge sees it on Dec 28 (and November, finished).
+function demoInput(today: string, closedAt?: string): AnalysisInput {
+  const seed = buildDemoSeed(closedAt ?? today);
+  const k = summarize(seed.knowledge as unknown as KnowledgeRow[], today);
+  return {
+    today, budget: DEMO_BUDGET, committed: closedAt ? 0 : k.committed, setAside: k.setAside, goalLabel: "Goa trip", closed: !!closedAt,
+    targets: seed.knowledge.filter((x) => x.kind === "target").map((x) => ({ id: x.id, label: x.label, category: x.category!, amount: x.amount! })),
+    receipts: seed.receipts.map((x) => ({
+      id: x.id, date: x.receipt_date, createdAt: x.created_at, total: x.total, category: x.category, merchant: x.merchant_en,
+      source: x.source, fromKnowledge: !!x.raw?.from_knowledge,
+      items: x.items.map((i) => ({ key: i.normalized_name, name: i.description_en, amount: i.amount, quantity: i.quantity, category: i.category })),
+    })),
+  };
+}
+scenarios.unshift(["demo account, Dec 28", demoInput("2026-12-28")], ["demo account, November finished", demoInput("2026-11-30", "2026-12-28")]);
 
 async function main() {
 for (const [name, input] of scenarios) {

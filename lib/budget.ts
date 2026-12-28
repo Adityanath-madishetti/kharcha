@@ -29,3 +29,27 @@ export function parseRupees(input: string): number | null {
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
 }
+
+// The spending cap most worth a word on Home: one already passed (the most
+// over first), else one nearly used up (90% or more). Null when every cap has
+// room. Figures are the cap the user set and what the bills add up to.
+export const CAP_NEAR = 0.9;
+export function capAlert(
+  caps: { label: string | null; category: string | null; amount: number | null }[],
+  spentBy: Map<string, number>,
+): { label: string; limit: number; spent: number; over: boolean } | null {
+  let best: { label: string; limit: number; spent: number; over: boolean; score: number } | null = null;
+  for (const c of caps) {
+    if (!c.category || c.amount == null || c.amount <= 0) continue;
+    const spent = Math.round((spentBy.get(c.category) ?? 0) * 100) / 100;
+    const share = spent / c.amount;
+    if (share < CAP_NEAR) continue;
+    const over = spent > c.amount;
+    const score = over ? 1e9 + (spent - c.amount) : share; // any cap passed outranks one nearly used
+    if (!best || score > best.score) best = { label: c.label || c.category, limit: c.amount, spent, over, score };
+  }
+  if (!best) return null;
+  const { score, ...out } = best;
+  void score;
+  return out;
+}

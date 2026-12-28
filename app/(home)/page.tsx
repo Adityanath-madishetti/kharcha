@@ -12,7 +12,7 @@ import { effectiveDate, monthName, relativeDay } from "@/lib/dates";
 import { loadHome } from "@/lib/khata";
 import { loadOvercharge } from "@/lib/prices";
 import { loadKnowledge } from "@/lib/knows";
-import { leftToSpend } from "@/lib/budget";
+import { capAlert, leftToSpend } from "@/lib/budget";
 import type { KnowledgeSummary } from "@/lib/knowledge";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -86,6 +86,8 @@ export default async function Home() {
   }
 
   const over = (left ?? 0) < 0;
+  // A spending cap passed or nearly used up comes before a price alert.
+  const capNote = capAlert(k.rows.filter((r) => r.kind === "target"), new Map(h.byCategory.map((c) => [c.key as string, c.amount])));
   // Bar segments, in order, never more than the budget in total.
   const spentFlex = Math.min(h.spent, h.budget);
   const payFlex = Math.max(0, Math.min(k.committed, h.budget - spentFlex));
@@ -171,6 +173,7 @@ export default async function Home() {
 
         <ComingUp k={k} />
 
+        {capNote && <CapAlert c={capNote} />}
         {overcharge && <PriceAlert o={overcharge} />}
 
         {h.byCategory.length > 0 && (
@@ -238,6 +241,22 @@ function ordinal(n: number) {
 
 // Price memory's note on home: the newest item in the last two weeks that cost
 // clearly more than you usually pay. Absent when there's nothing to say.
+function CapAlert({ c }: { c: NonNullable<ReturnType<typeof capAlert>> }) {
+  return (
+    <Link href="/knows" className="flex items-start gap-3 rounded-[14px] border-[1.5px] border-notice-edge bg-notice px-3.5 py-3 text-notice-ink no-underline hover:text-notice-ink">
+      <AlertTriangle className="mt-0.5 size-[22px] flex-none text-danger" role="img" aria-label="Spending limit" />
+      <p className="flex-1 text-[15px] leading-snug font-medium">
+        {c.over ? (
+          <>{c.label} is past your {inr(c.limit)} limit: <b className="text-danger">{inr(Math.round(c.spent))}</b> spent.</>
+        ) : (
+          <>{c.label}: <b>{inr(Math.round(c.spent))}</b> of your {inr(c.limit)} limit used, <b className="text-danger">{inr(Math.round(c.limit - c.spent))}</b> left.</>
+        )}
+      </p>
+      <ChevronRight className="mt-0.5 size-5 flex-none" />
+    </Link>
+  );
+}
+
 function PriceAlert({ o }: { o: NonNullable<Awaited<ReturnType<typeof loadOvercharge>>> }) {
   const name = o.name.charAt(0).toUpperCase() + o.name.slice(1);
   const where = o.usualShop ? ` at ${o.usualShop}` : o.here ? " there" : "";
