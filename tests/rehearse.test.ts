@@ -9,6 +9,7 @@ import {
   outlook,
   planToSave,
   rehearse,
+  timesWords,
   weekday,
   type Change,
   type RBill,
@@ -326,6 +327,19 @@ describe("planToSave", () => {
     const kept: Change[] = [{ type: "habit", habit: "chai-stall", skipWeekdays: [0, 6] }];
     const changes: Change[] = [{ type: "habit", habit: "swiggy", perWeek: 0.5 }];
     const items = planToSave(base({ changes: [...kept, ...changes] }), changes, base().habits, [], kept);
-    expect(items).toEqual([{ kind: "note", label: "Plan for March 2027", text: "Chai stall: not on weekends; Swiggy: about 2 a month" }]);
+    expect(items).toEqual([{ kind: "note", label: "Plan for March 2027", text: "Chai stall: not on weekends; Swiggy: about twice a month" }]);
+  });
+});
+
+describe("timesWords", () => {
+  it("says how often the way a person would", () => {
+    expect(timesWords(0.1)).toBe("about once a month");
+    expect(timesWords(0.47)).toBe("about twice a month");
+    expect(timesWords(1)).toBe("about once a week");
+    expect(timesWords(1.3)).toBe("once or twice a week");
+    expect(timesWords(2)).toBe("about twice a week");
+    expect(timesWords(2.4)).toBe("2 or 3 times a week");
+    expect(timesWords(3.1)).toBe("about 3 times a week");
+    expect(timesWords(6.9)).toBe("almost every day");
   });
 });

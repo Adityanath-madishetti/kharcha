@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarRange, ChevronDown, X } from "lucide-react";
 import { monthName } from "@/lib/dates";
@@ -87,27 +88,30 @@ export function PlanScreen(props: {
   const thisMonth = today.slice(0, 7) === month.slice(0, 7);
   const daysLeftNow = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).getUTCDate() - Number(today.slice(8, 10)) + 1;
   const why = thisMonth
-    ? `Here's the rest of ${monthName(month)}, if it goes like your last 3 months:`
-    : `${monthName(today)} has only ${daysLeftNow} day${daysLeftNow === 1 ? "" : "s"} left, so I'm looking ahead to ${monthName(month)}. Here's how it goes if it's like your last 3 months:`;
+    ? `Below is my forecast for the rest of ${monthName(month)}: what will probably happen to your money if you keep spending the way you did over the last 3 months.`
+    : `${monthName(today)} has only ${daysLeftNow} day${daysLeftNow === 1 ? "" : "s"} left, so below I've made a forecast for ${monthName(month)}: what will probably happen to your money if you keep spending the way you did over the last 3 months. ${monthName(month)} hasn't happened yet, so these are guesses, not bills.`;
 
   const intro = (
     <div className="flex flex-col gap-2.5">
       <div className="mr-6 rounded-[18px] rounded-bl-[4px] border-[1.5px] border-line bg-white px-3.5 py-2.5 text-[16px] leading-snug">
         <p>
-          Ask me anything about your money. I read your own bills to answer, check a bill line by line, look up prices on the web, and plan the month with you. Nothing changes unless you ask.
+          Hi! Ask me anything about your money, in any language, by typing in the box at the bottom or tapping the mic. I read your own bills to answer. I can also check a bill line by line, look up prices and rules on the web, and help you plan the month. Asking never changes anything.
         </p>
         <p className="mt-1.5">{why}</p>
+        <p className="mt-1.5 text-[14px] text-muted-ink">
+          New here? <Link href="/help?from=plan#plan" className="font-bold text-plum">Read how the Plan tab works</Link>.
+        </p>
       </div>
       <Outlook asUsual={asUsual} plan={plan} changed={changed} budgetFrom={props.budgetFrom} />
       <button type="button" onClick={() => setDetails((d) => !d)} aria-expanded={details} className="inline-flex items-center gap-2 self-start rounded-full border-2 border-plum bg-white px-3.5 py-1.5 text-[14px] font-extrabold text-plum hover:bg-blush/40">
         <CalendarRange className="size-4" aria-hidden="true" />
-        {details ? "Hide the day by day" : "See it day by day, and your habits"}
+        {details ? `Hide the day-by-day view` : `See ${monthName(month)} day by day, and your regular spending`}
         <ChevronDown className={`size-4 transition-transform ${details ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
       {details && (
         <div className="flex flex-col gap-4">
           <Calendar plan={plan} picked={picked} onPick={setPicked} />
-          {plan.habits.length > 0 && <Habits plan={plan} onChange={addChange} />}
+          {plan.habits.length > 0 && <Habits plan={plan} changes={changes} onChange={addChange} />}
           <Footer plan={plan} />
         </div>
       )}

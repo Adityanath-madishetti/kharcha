@@ -508,10 +508,24 @@ export function describeChange(c: Change, habits: Habit[], month: string): strin
 }
 
 // "2 a week", or for less than once a week "about 3 a month".
+// How often, in words a person would say: "about twice a week",
+// "once or twice a week", "about 3 times a month".
 export function timesWords(perWeek: number) {
-  if (perWeek >= 1) return `${Math.round(perWeek * 10) / 10} a week`;
+  const n = (k: number) => (k === 1 ? "once" : k === 2 ? "twice" : `${k} times`);
+  if (perWeek >= 6.5) return "almost every day";
+  if (perWeek >= 1) {
+    const lo = Math.floor(perWeek), hi = Math.ceil(perWeek);
+    if (perWeek - lo < 0.25) return `about ${n(lo)} a week`;
+    if (hi - perWeek < 0.25) return `about ${n(hi)} a week`;
+    return `${lo === 1 ? "once" : lo} or ${hi === 2 ? "twice" : hi} times a week`.replace("once or twice times", "once or twice");
+  }
   const month = Math.max(1, Math.round((perWeek * 30) / 7));
-  return `about ${month} a month`;
+  return `about ${n(month)} a month`;
+}
+
+// The half-as-often change the Plan screen offers for a habit.
+export function halfAsOften(h: { id: string; perWeek: number }): Change {
+  return { type: "habit", habit: h.id, perWeek: Math.round((h.perWeek / 2) * 100) / 100 };
 }
 
 function skipWords(days: number[]) {

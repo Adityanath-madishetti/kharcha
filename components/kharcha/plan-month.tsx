@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Lock, Trash2, X } from "lucide-react";
+import { Check, Lock, X } from "lucide-react";
 import { categoryColor, categoryLabel } from "@/lib/categories";
 import { monthName } from "@/lib/dates";
 import type { KnowledgeRow } from "@/lib/knowledge";
-import { describeChange, difference, outlook, planToSave, weekday, WEEKDAY_NAMES, type Change, type Day, type Rehearsal } from "@/lib/rehearse";
+import { describeChange, difference, halfAsOften, planToSave, timesWords, weekday, WEEKDAY_NAMES, type Change, type Day, type Rehearsal } from "@/lib/rehearse";
 import { lockInPlan } from "@/app/plan/actions";
 import { T } from "./lang";
 import { btn, inr } from "./ui";
@@ -16,7 +16,6 @@ import { btn, inr } from "./ui";
 
 export const r0 = (n: number) => inr(Math.round(n));
 export const card = "flex flex-col gap-3 rounded-[20px] border-2 border-ink bg-white p-4 shadow-khata";
-const pill = "self-start rounded-full px-3 py-0.5 text-sm font-extrabold";
 export const dayLabel = (iso: string) => `${Number(iso.slice(8, 10))} ${monthName(iso).slice(0, 3)}`;
 const compact = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "")}k` : String(Math.round(n)));
 
@@ -40,29 +39,79 @@ export function MonthTabs({ months, month }: { months: string[]; month: string }
 
 export function Outlook({ asUsual, plan, changed, budgetFrom }: { asUsual: Rehearsal; plan: Rehearsal; changed: boolean; budgetFrom: string | null }) {
   const p = plan;
+  const m = p.monthLabel;
   const head =
-    p.available == null ? { pill: "No budget", cls: "bg-sand text-muted-ink", title: `No budget for ${p.monthLabel} yet` }
-    : !p.enough ? { pill: "Learning", cls: "bg-sand text-muted-ink", title: "Not enough bills to rehearse yet" }
+    p.available == null ? { pill: "No budget", cls: "bg-sand text-muted-ink", title: `Set a budget to see how ${m} goes` }
+    : !p.enough ? { pill: "Learning", cls: "bg-sand text-muted-ink", title: "Not enough bills to forecast yet" }
     : p.runOut ? { pill: "Runs out", cls: "bg-notice text-notice-ink", title: `Money runs out on ${dayLabel(p.runOut)}` }
-    : { pill: "Lasts the month", cls: "bg-mint text-mint-ink", title: `${r0(p.endBalance ?? 0)} left at the end of ${p.monthLabel}` };
+    : { pill: "Lasts the month", cls: "bg-mint text-mint-ink", title: `${r0(p.endBalance ?? 0)} left at the end of ${m}` };
+
+  // How the headline is worked out, line by line, from the same rehearsal.
+  const sum = (kind: string) => p.days.reduce((s, d) => s + d.items.filter((i) => i.kind === kind).reduce((t, i) => t + i.amount, 0), 0);
+  const fixed = Math.round(sum("fixed")), habits = Math.round(sum("habit")), once = Math.round(sum("once"));
+  const everyday = Math.round(p.planned) - fixed - habits - once;
+  const fixedNames = [...new Set(p.days.flatMap((d) => d.items.filter((i) => i.kind === "fixed").map((i) => i.label)))];
+  const onceNames = [...new Set(p.days.flatMap((d) => d.items.filter((i) => i.kind === "once").map((i) => i.label)))];
+  const activeHabits = p.habits.filter((h) => !h.stopped && h.plannedAmount > 0).length;
+  const left = Math.round(p.available ?? 0) - Math.round(p.planned);
+  const rows: { label: string; note: string | null; value: number; minus: boolean }[] = p.available == null ? [] : [
+    { label: `Budget for ${m}`, note: budgetFrom ? `No budget was set for ${m}, so this is ${monthName(budgetFrom)}'s budget.` : "The budget you set on Khata.", value: Math.round(p.budget ?? 0), minus: false },
+    ...(p.current && p.spentSoFar ? [{ label: "Already spent this month", note: "From the bills you've saved so far.", value: Math.round(p.spentSoFar), minus: true }] : []),
+    ...(p.setAside ? [{ label: `Saving for ${p.goalLabel ?? "your goal"}`, note: "Your goal on Knows you: kept aside first.", value: Math.round(p.setAside), minus: true }] : []),
+    ...(fixed ? [{ label: "Fixed payments", note: `${fixedNames.join(", ")}, from Knows you, on their due dates.`, value: fixed, minus: true }] : []),
+    ...(habits ? [{ label: "Regular spending", note: `${activeHabits} place${activeHabits === 1 ? "" : "s"} you pay at again and again, like ${p.habits.filter((h) => !h.stopped).slice(0, 2).map((h) => h.label).join(" and ")}. See them below.`, value: habits, minus: true }] : []),
+    ...(everyday > 0 ? [{ label: "Everyday small spending", note: `Other small things you buy, about ${r0(p.everydayPerDay)} a day.`, value: everyday, minus: true }] : []),
+    ...(once ? [{ label: "One-off expenses in your plan", note: onceNames.join(", "), value: once, minus: true }] : []),
+  ];
+
   return (
-    <section aria-label="How the month goes" className={card}>
-      <span className={`${pill} ${head.cls}`}><T inline>{head.pill}</T></span>
+    <section aria-label={`Forecast for ${m}`} className={card}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="rounded-full bg-ink px-3 py-0.5 text-sm font-extrabold text-white">Forecast</span>
+        <span className={`rounded-full px-3 py-0.5 text-sm font-extrabold ${head.cls}`}><T inline>{head.pill}</T></span>
+        {changed && <span className="rounded-full bg-blush px-3 py-0.5 text-sm font-extrabold text-plum">With your plan</span>}
+      </div>
       <h2 className="text-[26px] leading-[1.15] font-extrabold">{head.title}</h2>
       {p.enough ? (
-        <p className="text-[15px] leading-snug font-medium text-muted-ink">{changed ? "With your plan. " : "If the month goes like your last few. "}{outlook(p)}</p>
+        <p className="text-[15px] leading-snug text-ink-soft">
+          {p.current
+            ? `This is a guess, not a record. Kharcha takes how you spent over your last 3 months and assumes the rest of ${m} goes the same way.`
+            : `This is a guess, not a record: ${m} hasn't happened yet, so there are no ${m} bills. Kharcha takes how you spent over your last 3 months and assumes ${m} goes the same way.`}
+        </p>
       ) : (
-        <p className="text-[15px] leading-snug font-medium text-muted-ink">
-          Kharcha needs about two weeks of bills to see your habits. Payments on Knows you are already in the calendar below.
+        <p className="text-[15px] leading-snug text-ink-soft">
+          Kharcha needs about two weeks of bills to see how you usually spend. Until then, only the payments on Knows you are in the forecast.
         </p>
       )}
-      {p.available != null && p.days.length > 1 && p.enough && <PlanChart asUsual={asUsual} plan={p} changed={changed} />}
-      {p.available != null && (
-        <dl className="grid grid-cols-3 gap-2 border-t-[1.5px] border-dashed border-line pt-3 text-center">
-          <Fig label="Budget" value={r0(p.budget ?? 0)} note={budgetFrom ? `as in ${monthName(budgetFrom)}` : null} />
-          <Fig label={p.current ? "Spent so far" : "Goal saving"} value={r0(p.current ? p.spentSoFar : p.setAside)} note={p.current && p.setAside ? `+ ${r0(p.setAside)} saving` : null} />
-          <Fig label="Expected" value={r0(p.planned)} note={p.current ? `from ${dayLabel(p.start)}` : null} />
-        </dl>
+
+      {rows.length > 0 && p.enough && (
+        <div className="flex flex-col gap-1 rounded-[14px] bg-cream px-3.5 py-3">
+          <p className="text-[14px] font-extrabold">How Kharcha worked this out</p>
+          <dl className="flex flex-col">
+            {rows.map((r) => (
+              <div key={r.label} className="flex items-start justify-between gap-3 border-b border-dashed border-line py-1.5 last:border-0">
+                <dt className="min-w-0">
+                  <span className="block text-[15px] font-bold">{r.minus ? "− " : ""}{r.label}</span>
+                  {r.note && <span className="block text-[13px] leading-snug text-muted-ink">{r.note}</span>}
+                </dt>
+                <dd className="flex-none text-[15px] font-extrabold tabular-nums">{r0(r.value)}</dd>
+              </div>
+            ))}
+            <div className="flex items-start justify-between gap-3 border-t-2 border-ink pt-2">
+              <dt className="text-[15px] font-extrabold">{left >= 0 ? `= Left at the end of ${m}` : `= Short by the end of ${m}`}</dt>
+              <dd className={`flex-none text-[16px] font-extrabold tabular-nums ${left < 0 ? "text-danger" : "text-mint-ink"}`}>{r0(Math.abs(left))}</dd>
+            </div>
+          </dl>
+        </div>
+      )}
+
+      {p.available != null && p.days.length > 1 && p.enough && (
+        <>
+          <PlanChart asUsual={asUsual} plan={p} changed={changed} />
+          <p className="text-[13px] leading-snug text-muted-ink">
+            The line is the money left for spending, day by day through {m}. It starts at what&apos;s left after your saving and falls as the days go. If it drops below the dashed ₹0 line, the money has run out on that day.
+          </p>
+        </>
       )}
     </section>
   );
@@ -227,7 +276,21 @@ export function Calendar({ plan, picked, onPick }: { plan: Rehearsal; picked: st
   const ranOut = (d: Day) => plan.available != null && d.cumulative > plan.available;
   return (
     <section aria-label="Your month, day by day" className={card}>
-      <h2 className="text-xl font-extrabold"><T>Your month, day by day</T></h2>
+      <h2 className="text-xl font-extrabold">{plan.monthLabel}, day by day</h2>
+      <p className="text-[14px] leading-snug text-ink-soft">
+        Each box is one day of {plan.monthLabel}. The number in it is what Kharcha expects you to spend that day, from your usual habits (for example &ldquo;1.2k&rdquo; means about ₹1,200). It&apos;s a forecast, not money you&apos;ve spent. <b>Tap any day</b> to see exactly what&apos;s expected on it.
+      </p>
+      <ul className="flex flex-col gap-1.5 text-[13px] leading-snug text-muted-ink">
+        <li className="flex items-center gap-2"><span className="size-4 flex-none rounded-[4px] border-[1.5px] border-ink bg-notice" aria-hidden="true" /> Yellow: a fixed payment is due that day, like rent.</li>
+        <li className="flex items-center gap-2"><span className="size-4 flex-none rounded-[4px] border-[1.5px] border-danger/60 bg-[#FFF1EE]" aria-hidden="true" /> Red: by that day, spending has gone past your budget.</li>
+        <li className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="flex flex-none gap-0.5" aria-hidden="true"><span className="size-1.5 rounded-full bg-plum" /><span className="size-1.5 rounded-full bg-marigold" /></span>
+          Dots: the kinds of spending expected that day:
+          {[...new Set(plan.days.flatMap((d) => d.items.map((i) => i.category)))].map((c) => (
+            <span key={c} className="inline-flex items-center gap-1"><span className="size-2 rounded-full" style={{ background: categoryColor(c) }} aria-hidden="true" />{categoryLabel(c)}</span>
+          ))}
+        </li>
+      </ul>
       <div className="grid grid-cols-7 gap-1 text-center" aria-label={`${plan.monthLabel}, expected spending each day`}>
         {WEEKDAY_NAMES.map((w) => (
           <span key={w} aria-hidden="true" className="pb-1 text-[12px] font-bold text-muted-ink">{w.slice(0, 2)}</span>
@@ -269,7 +332,7 @@ export function Calendar({ plan, picked, onPick }: { plan: Rehearsal; picked: st
               </li>
             ))}
             {pickedDay.everyday >= 1 && (
-              <li className="flex justify-between gap-2 text-muted-ink"><span>Everyday small spending</span><span className="tabular-nums">{r0(pickedDay.everyday)}</span></li>
+              <li className="flex justify-between gap-2 text-muted-ink"><span>Everyday small spending (other small things)</span><span className="tabular-nums">{r0(pickedDay.everyday)}</span></li>
             )}
           </ul>
           <p className="text-[13px] text-muted-ink tabular-nums">
@@ -277,7 +340,7 @@ export function Calendar({ plan, picked, onPick }: { plan: Rehearsal; picked: st
           </p>
         </div>
       ) : (
-        <p className="text-[13px] text-muted-ink">Tap a day to see what Kharcha expects. Yellow days have a payment; red days are past what you can spend.</p>
+        <p className="text-[13px] text-muted-ink">Tap a day above to see what&apos;s expected on it.</p>
       )}
     </section>
   );
@@ -285,40 +348,62 @@ export function Calendar({ plan, picked, onPick }: { plan: Rehearsal; picked: st
 
 // ── habits, with quick changes ──────────────────────────────────────────────
 
-export function Habits({ plan, onChange }: { plan: Rehearsal; onChange: (c: Change) => void }) {
+export function Habits({ plan, changes, onChange }: { plan: Rehearsal; changes: Change[]; onChange: (c: Change) => void }) {
+  const m = plan.monthLabel;
   return (
-    <section aria-label="Habits" className={card}>
-      <h2 className="text-xl font-extrabold"><T>Habits</T></h2>
-      <p className="text-[14px] leading-snug text-muted-ink">Found in your bills from the last 3 months. Change one here, or ask in the chat.</p>
+    <section aria-label="Your regular spending" className={card}>
+      <h2 className="text-xl font-extrabold">Your regular spending</h2>
+      <p className="text-[14px] leading-snug text-ink-soft">
+        These are the places you pay at again and again. Kharcha counts a place here when you paid there at least 3 times, in at least 2 different weeks, over your last 3 months of bills. It expects you to keep going in {m}, on the days of the week you usually go, at your usual amount.
+      </p>
+      <p className="rounded-[12px] bg-cream px-3 py-2 text-[13px] leading-snug text-muted-ink">
+        <b className="text-ink">Want to see what cutting back would do?</b> The buttons under each place change only this forecast, so you can try an idea and watch the numbers above move. Your tries are kept on this phone as an unsaved plan, shown in <b className="text-ink">Your plan</b> at the bottom of the screen. Remove a try there to undo it. Nothing reaches your account unless you tap <b className="text-ink">Review &amp; save</b>.
+      </p>
       <ul className="flex flex-col divide-y-[1.5px] divide-dashed divide-line">
-        {plan.habits.map((h) => (
-          <li key={h.id} className="flex flex-col gap-1.5 py-2.5">
-            <div className="flex items-start justify-between gap-2">
-              <span className="flex items-center gap-2 text-[16px] font-bold">
-                <span className="size-2.5 flex-none rounded-full" style={{ background: categoryColor(h.category) }} aria-hidden="true" />
-                {h.label}
-              </span>
-              <span className="text-[16px] font-extrabold tabular-nums">{r0(h.plannedAmount)}</span>
-            </div>
-            <p className="text-[14px] leading-snug text-muted-ink">
-              {h.stopped ? "Stopped in your plan" : `${h.plannedVisits} time${h.plannedVisits === 1 ? "" : "s"} in ${plan.monthLabel} · about ${r0(h.amount)} each`}
-              {!h.stopped && h.weekdays.length > 0 && h.weekdays.length < 7 && ` · usually ${h.weekdays.map((w) => WEEKDAY_NAMES[w].slice(0, 3)).join(", ")}`}
-              {` · ${categoryLabel(h.category)}`}
-            </p>
-            {!h.stopped && (
-              <div className="flex gap-2">
-                {h.plannedVisits >= 2 && (
-                  <button type="button" onClick={() => onChange({ type: "habit", habit: h.id, perWeek: Math.round((h.perWeek / 2) * 100) / 100 })} className="rounded-full border-[1.5px] border-plum px-3 py-1 text-[14px] font-bold text-plum hover:bg-blush">
-                    Half as often
-                  </button>
-                )}
-                <button type="button" onClick={() => onChange({ type: "habit", habit: h.id, perWeek: 0 })} className="flex items-center gap-1 rounded-full border-[1.5px] border-line px-3 py-1 text-[14px] font-bold text-muted-ink hover:border-plum hover:text-plum">
-                  <Trash2 className="size-3.5" aria-hidden="true" /> Stop
-                </button>
+        {plan.habits.map((h) => {
+          // Name the usual days only when they really are a pattern: one or two
+          // days, or three for a place visited about three times a week.
+          const pattern = h.weekdays.length > 0 && (h.weekdays.length <= 2 || (h.weekdays.length === 3 && h.perWeek >= 2.5));
+          const days = pattern ? `, mostly on ${h.weekdays.map((w) => WEEKDAY_NAMES[w]).join(", ").replace(/, ([^,]*)$/, " and $1")}` : "";
+          const half = halfAsOften(h);
+          const halved = changes.some((c) => c.type === "habit" && c.habit === h.id && c.perWeek === (half as { perWeek: number }).perWeek);
+          return (
+            <li key={h.id} className="flex flex-col gap-1.5 py-3">
+              <div className="flex items-start justify-between gap-2">
+                <span className="flex items-center gap-2 text-[16px] font-bold">
+                  <span className="size-2.5 flex-none rounded-full" style={{ background: categoryColor(h.category) }} aria-hidden="true" />
+                  {h.label}
+                </span>
+                <span className="text-right">
+                  <span className="block text-[16px] font-extrabold tabular-nums">{r0(h.plannedAmount)}</span>
+                  <span className="block text-[12px] text-muted-ink">expected in {m}</span>
+                </span>
               </div>
-            )}
-          </li>
-        ))}
+              <p className="text-[14px] leading-snug text-muted-ink">
+                {h.stopped
+                  ? `You're trying ${m} without it. Remove that from Your plan to bring it back.`
+                  : `You usually spend about ${r0(h.amount)} here each time, ${timesWords(h.perWeek)}${days}. ${halved ? `You're trying half as often, so in ${m} that comes to ${h.plannedVisits} time${h.plannedVisits === 1 ? "" : "s"}.` : `In ${m} that comes to ${h.plannedVisits} time${h.plannedVisits === 1 ? "" : "s"}.${h.changed ? " (Changed in your plan.)" : ""}`}`}
+                {` ${categoryLabel(h.category)}.`}
+              </p>
+              {!h.stopped && (
+                <div className="flex flex-wrap gap-2">
+                  {halved ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-plum px-3 py-1.5 text-[14px] font-bold text-cream">
+                      <Check className="size-4" aria-hidden="true" />Trying half as often
+                    </span>
+                  ) : (h.plannedVisits >= 2 && (
+                    <button type="button" onClick={() => onChange(half)} className="rounded-full border-[1.5px] border-plum px-3 py-1.5 text-[14px] font-bold text-plum hover:bg-blush">
+                      Try going half as often
+                    </button>
+                  ))}
+                  <button type="button" onClick={() => onChange({ type: "habit", habit: h.id, perWeek: 0 })} className="rounded-full border-[1.5px] border-plum px-3 py-1.5 text-[14px] font-bold text-plum hover:bg-blush">
+                    Try {m} without it
+                  </button>
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
@@ -327,10 +412,10 @@ export function Habits({ plan, onChange }: { plan: Rehearsal; onChange: (c: Chan
 export function Footer({ plan }: { plan: Rehearsal }) {
   if (!plan.enough) return null;
   return (
-    <p className="text-center text-[13px] leading-normal text-faint-ink">
-      Rehearsed from your bills of the last 3 months. Everyday small spending: {r0(plan.everydayPerDay)} a day.
-      {plan.oneOffs.length > 0 && ` Left out as one-offs: ${plan.oneOffs.map((o) => `${o.label} ${r0(o.amount)} (${dayLabel(o.date)})`).join(", ")}.`}
-      {" "}A rehearsal, not a promise: it shows what your usual pattern adds up to.
+    <p className="text-[13px] leading-normal text-muted-ink">
+      <b className="text-ink">What the forecast leaves out.</b> Rent and bills count only as the fixed payments on Knows you, on their due dates.
+      {plan.oneOffs.length > 0 && ` Big one-off bills from the past aren't expected to happen again, so these are left out: ${plan.oneOffs.map((o) => `${o.label} ${r0(o.amount)} (${dayLabel(o.date)})`).join(", ")}.`}
+      {" "}If something unusual is coming up, like a wedding or a trip, tell the chat and it adds it to your plan.
     </p>
   );
 }
