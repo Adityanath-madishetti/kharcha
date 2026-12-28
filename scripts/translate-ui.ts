@@ -25,6 +25,8 @@ const FIXES: Partial<Record<UiString, Partial<Record<Target, string>>>> = {
   Khata: { "hi-IN": "खाता", "ta-IN": "கணக்கு" },
   "Ask Kharcha": { "ta-IN": "கர்ச்சாவிடம் கேளுங்கள்" },
   "Rent is ₹8,000 on the 5th": { "bn-IN": "ভাড়া 5 তারিখে ₹8,000" },
+  // Bengali kept writing the date in Bengali digits; the example needs the same digits as the English.
+  "There's a wedding on the 15th, I need ₹6,000.": { "bn-IN": "15 তারিখে একটা বিয়ে আছে, আমার ₹6,000 লাগবে।" },
   // The model kept answering with other keys for this one ("…" in the label).
   "Kharcha should know…": { "ta-IN": "கர்ச்சாவுக்குத் தெரிய வேண்டியவை…", "pa-IN": "ਖਰਚਾ ਨੂੰ ਪਤਾ ਹੋਣਾ ਚਾਹੀਦਾ ਹੈ…" },
 };

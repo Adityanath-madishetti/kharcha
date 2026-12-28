@@ -86,7 +86,7 @@ export function KnowledgeItem({
           <Detail row={row} status={status} goal={goal} spent={spent} />
           {row.raw_text && row.raw_text !== row.label && (
             <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-faint-ink" lang="">
-              From your note: “{row.raw_text}”
+              {row.raw_text.startsWith("From your plan") ? row.raw_text : <>From your note: “{row.raw_text}”</>}
             </span>
           )}
         </div>

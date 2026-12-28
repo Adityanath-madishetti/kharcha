@@ -183,6 +183,15 @@ the conversation. Newest day first.
   checked by code (`npm run i18n`, `lib/i18n/ui.json`, 63 labels × 10). Ask's
   answer and the Analysis note come in both languages; Ask speaks the second.
   Guest mode starts in Telugu. Tests: 372.
+- **Plan: rehearse your month (D44):** a new tab that lays the coming month
+  out day by day from the user's own bills (payments on their dates, habits
+  like Swiggy on the weekdays they usually fall, everyday spend), says when the
+  money runs out, and lets the user change that future by talking to a planner:
+  Sarvam 105B on Token Factory (`/v2`) calling tools over the rehearsal, with
+  Sarvam Prism judging which habits are wants. Steps stream as it works; every
+  figure comes from `lib/rehearse.ts`; "Lock in the plan" saves payments and
+  caps to Knows you after the user confirms. Live: wedding, Telugu "Swiggy only
+  on Fridays" and "what should I cut" all correct. Tests: 400.
 
 ### Next (Dec 26 — discuss each with the builder before building)
 
@@ -195,7 +204,7 @@ the conversation. Newest day first.
 - [x] Manual entry + edit/delete saved expenses
 - [x] Budget + "what's left" home screen (commitments and goals join on Day 3)
 - [x] Categories per item via Doc AI (D26); bill-level category for total-only entries
-- [ ] Language picker: English + one extra language (D25)
+- [x] Language picker: English + one of ten Indian languages (D25, D43)
 - [x] Price memory: per-item history, overcharge flag
 - [x] Knows you, typed: commitments, goals, caps, context; left to spend subtracts them (Day 3, pulled forward)
 - [x] Knows you by voice (Saaras), Dec 27

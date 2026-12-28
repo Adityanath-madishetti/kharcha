@@ -11,6 +11,7 @@ export const UI_TEXT = {
   Analysis: "bottom tab: charts about this month's spending",
   Ask: "bottom tab: ask before you buy something",
   "Knows you": "bottom tab: things the app remembers about the user (rent, goals)",
+  Plan: "bottom tab: plan this month's spending ahead of time (a noun, one short word)",
   // Home
   "Left to spend": "headline over the money still available in this month's budget (a noun phrase, not an instruction)",
   Spent: "legend: money already spent this month (noun)",
@@ -71,6 +72,17 @@ export const UI_TEXT = {
   "How the delivery works": "heading: the user's usual delivery arrangement",
   "The check": "heading: the result of checking the bill",
   "Try with a sample card": "button: try the feature with an example card",
+  // Plan tab
+  "Plan your month": "screen title: plan this month's spending before it happens",
+  "Plan with Kharcha": "card title: talk to the app to plan the month (Kharcha is the app's name)",
+  "Your plan": "heading: the list of changes the user made to this month's plan",
+  "Lock in the plan": "button: save the month's plan",
+  "As usual": "chart legend: what happens if the month goes like the last few months",
+  "Your month, day by day": "heading over a calendar of expected spending for each day",
+  Habits: "heading: regular spending habits found in the user's bills, like food delivery or autos",
+  "Runs out": "status pill: the money will run out before the month ends",
+  "Lasts the month": "status pill: the money will last the whole month",
+  Learning: "status pill: the app doesn't have enough bills yet to judge",
   // Language and sign-in
   Language: "menu item and screen title: choose the app language",
   "Try with sample data": "button: try the app with example data, no sign-up",
@@ -78,6 +90,7 @@ export const UI_TEXT = {
   "Can I afford ₹3,000 headphones?": "an example question a user might ask, first person",
   "Rent is ₹8,000 on the 5th": "an example note a user tells the app: rent of 8,000 rupees is due on the 5th of each month",
   "Paid ₹60 for an auto yesterday": "an example expense a user says: paid 60 rupees for an auto-rickshaw yesterday",
+  "There's a wedding on the 15th, I need ₹6,000.": "an example the user tells the month planner: a wedding on the 15th of this month will cost 6,000 rupees",
 } as const;
 
 export type UiString = keyof typeof UI_TEXT;

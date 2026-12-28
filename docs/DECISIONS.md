@@ -529,3 +529,45 @@ is spoken.
 - Entry points are never buried: a globe chip in the Home header and on the
   sign-in screen, plus the profile menu.
 
+
+### D44 — Plan: rehearse the month, with a tool-calling planner
+
+**Dec 28.** The builder felt the app was a row of small features with nothing
+tying them together, and that every tracker (ours included, on Analysis) only
+looks backwards. The Plan tab looks forward: it lays out the coming month day
+by day *before* it happens, from the user's own bills, and the user changes
+that future by talking to it.
+- **The rehearsal is plain code** (`lib/rehearse.ts`, pure, tested): fixed
+  payments on their dates from Knows you; habits (a shop seen 3+ times across
+  2+ weeks in the last 90 days) placed on the weekdays they usually fall, at
+  their median bill; everyday spending not explained by a habit spread evenly;
+  rent and utilities only as payments; a big bill that is rare in its category
+  is listed as a one-off and left out. It runs in the browser too, so a change
+  moves the calendar at once.
+- **Changes are typed edits**, not prose: a one-off on a day, a habit's
+  times-a-week / amount / days skipped, a category cap. `cleanChange()` checks
+  every field whoever produced it.
+- **The planner is Sarvam 105B on Token Factory** (`/v2/chat/completions`,
+  `completionsV2`) with tools: look at the month, the habits, past months,
+  suggest cuts, and the three change tools. Tested live first: tool calls in
+  ≈1.2–1.6 s a round, English and Telugu; v1 once returned nothing
+  (`finish_reason: length`), so v2. The model never sees a figure it didn't get
+  from a tool, and its reply is shown only if every number in it came from a
+  tool or the user (`soundOpening` as in D43), else a code-written summary.
+  Steps stream to the screen as they happen (NDJSON), so the user watches it
+  work.
+- **Sarvam Prism** (`sarvam-prism`, decisions API) answers one yes/no per
+  habit: "a want rather than a need?", as a probability, with no text to
+  invent figures in. Code ranks cuts by that × the habit's cost this month.
+  Live: Swiggy 0.94, chai 0.93, movies 0.97, auto 0.47, kirana 0.04,
+  vegetables 0.08, medicine 0.13, in ≈0.4 s.
+- **Lock in saves Knows-you cards**, no new table: a one-off becomes a dated
+  payment, a cap stays a cap, a habit change becomes a monthly cap on its
+  category at what the plan now expects it to cost (rounded up to ₹50). So
+  Home, Ask and Analysis follow the plan through machinery that already
+  exists. The server works the cards out again from the user's data; nothing
+  is saved without the user seeing the list and tapping Save.
+- **The month**: this one, unless a week or less is left, then next month.
+  A later month with no budget of its own uses the latest budget, and says so.
+- **Not used:** Voice Agents (a WebSocket proxy outside Vercel and ₹3.50/min),
+  Content Studio (its only API is dubbing), Cowork (no API).
