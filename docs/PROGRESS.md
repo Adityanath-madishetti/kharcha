@@ -218,7 +218,7 @@ the conversation. Newest day first.
 - **Usage limits for the public site (D47):** an audit found a 500-page PDF
   could drain the Sarvam account in one request. Uploads are now checked by
   their bytes and PDF page count; every AI feature counts against generous
-  per-account daily limits (30 scans, 60 questions, 40 Plan messages, 12 web
+  per-account daily limits (30 scans, 60 questions, 60 Plan messages, 40 web
   searches…) and a ₹150-a-day ceiling for the whole app, through one Supabase
   function. Over a limit, a plain message says when it resets and what still
   works. Security headers added.

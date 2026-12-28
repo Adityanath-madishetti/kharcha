@@ -211,7 +211,7 @@ export async function runPlanner(opts: {
   // Every number the reply may use: the user's words, earlier turns, the dates
   // in the prompt, small counts, and every tool argument and result.
   const allowed = new Set<number>([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-  // Web searches in this one message: at most 2, each counted against the
+  // Web searches in this one message: at most 3, each counted against the
   // account's daily web-search limit (each one runs a Sarvam agent).
   let webSearches = 0;
   const allow = (s: string) => numbersIn(s).forEach((n) => allowed.add(Math.round(n * 100) / 100));
@@ -314,7 +314,7 @@ export async function runPlanner(opts: {
       if (name === "search_web") {
         const question = str(args.question, 300);
         if (!question) return JSON.stringify({ error: "question is required" });
-        if (++webSearches > 2) return JSON.stringify({ error: "only 2 web searches per message; answer with what you have" });
+        if (++webSearches > 3) return JSON.stringify({ error: "only 3 web searches per message; answer with what you have" });
         const quota = await spend("web");
         if (!quota.ok) {
           step("Web search not available", quota.message, "Sarvam web search");

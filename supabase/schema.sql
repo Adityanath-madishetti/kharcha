@@ -189,8 +189,8 @@ begin
     ('card', 10, 250),          -- Doc AI monthly card, advanced mode
     ('voice', 50, 5),           -- Saaras or Dictate, one clip
     ('ask', 60, 5),             -- Ask: 105B calls
-    ('plan', 40, 30),           -- one Plan chat message: up to 6 rounds of 105B
-    ('web', 12, 100),           -- one web search (Managed Agents)
+    ('plan', 60, 30),           -- one Plan chat message: up to 8 rounds of 105B
+    ('web', 40, 100),           -- one web search (Managed Agents)
     ('note', 60, 2),            -- Knows-you note, arrangement, analysis note
     ('speak', 20000, 0.2),      -- Bulbul: characters read aloud
     ('translate', 1000, 1),     -- names translated

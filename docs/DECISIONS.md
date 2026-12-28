@@ -658,7 +658,7 @@ move around the app, and is not restricted.
   wait now ends at 50 s, inside the 60 s function limit.
 - **Per-account daily limits, per feature** (India days), sized so a judge's
   review uses a fraction: 30 bill scans, 10 monthly cards, 50 voice clips, 60
-  Ask questions, 40 Plan messages, 12 web searches (at most 2 per message), 60
+  Ask questions, 60 Plan messages, 40 web searches (at most 3 per message), 60
   notes, 20,000 characters read aloud. **A ₹150-a-day ceiling for the whole
   app**, counted in paise per call.
 - **Where:** `public.usage`, `public.usage_global` and `use_quota()` in
