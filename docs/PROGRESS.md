@@ -162,6 +162,14 @@ the conversation. Newest day first.
   confirm screen under "You said “…”". Amounts not actually said are dropped.
   On Home (two tiles) and Add, no longer "Coming soon". 7 live cases pass
   (`npm run try:say`). Tests: 323. Spending rules dropped.
+- **Ask notices habits (D40):** "This would be your 3rd Swiggy purchase in 7
+  days. You usually have about 1 a week." from the user's own bills, in the
+  answer card and the spoken answer (Telugu checked live).
+- **Monthly bill check (D39):** `/check`, linked from Add. Snap the milkman's
+  card, say the arrangement ("1 litre a day, 1½ on Sundays, ₹62, away 10 to
+  14"), and see the worked sum: "₹310 more than your arrangement", the card
+  shows milk on 10–14 Nov when you were away. Every date read is editable.
+  Tests: 352+.
 
 ### Next (Dec 26 — discuss each with the builder before building)
 

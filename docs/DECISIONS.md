@@ -446,3 +446,34 @@ spoken numbers as digits in its finished text.
   migration. The time goes to Say it, a vendor monthly-bill check, and Ask
   noticing habits from history.
 
+### D39 — Monthly bill check (milk, newspaper, water cans)
+**Dec 28.** Indian households pay a milkman or paper vendor from a monthly
+card, and the usual dispute is days billed while away. `/check` compares the
+card with the arrangement, date by date. No migration.
+- **Doc AI reads the card** with its own extract schema (`extractMonthly`,
+  advanced mode): each date's mark, rate, quantity and amount written, old
+  balance. Tested on two self-made cards: every box right on a full card; on
+  a card with crossed-out and blank days it skipped them correctly, but read
+  one blank box as "1" in 2 of 3 runs. So every read date is shown in an
+  editable grid: the confirm-and-correct rule applies to the card too.
+- **The arrangement comes from the user**: boxes, or a sentence (typed or via
+  Saaras) that Sarvam 105B turns into the boxes. Reasoning is off for this
+  call: with "low", some sentences reasoned past 5,000 tokens and returned
+  nothing; off, six test sentences in te/hi/en were right in 0.2–1.5 s. The
+  rate and away dates are kept only if the user's words contain them.
+- **All sums in `lib/vendor.ts`**: expected = each date's quantity from the
+  arrangement (weekday exceptions, away ranges) × rate, the card's boxes
+  added up, its own multiplication, and which dates differ. No verdict is
+  shown until the user has said how the delivery works.
+- Adding the bill goes through the normal confirm form (`source_type
+  monthly_card`); the last arrangement is remembered per user on the device.
+
+### D40 — Ask notices habits from the user's own bills
+**Dec 28.** "This would be your 3rd Swiggy purchase in 7 days. You usually
+have about 1 a week." Counted in `lib/habits.ts` from the last ten weeks of
+bills (shop named in the question, else the category), shown on the card and
+handed to 105B as a fact. Quiet unless clearly more often than usual (at least
+the 2nd, more than one above and 1.5× the weekly norm, three weeks of history).
+The price reader now also names the shop in English letters, so a Telugu
+question matches English shop names.
+
