@@ -424,3 +424,25 @@ checked against the code before acting.
   invented figure), praise cards, and the large new ideas (cart inspector,
   milk-bill reconciliation, bill splitting, regret check-ins) for time.
 
+### D38 — "Say it" runs on Sarvam Dictate; spending rules dropped
+**Dec 28.** Spoken expenses ("రైతు బజార్‌లో టమాటాలు 2 కిలోలు 80…") go to Sarvam
+Dictate (`dictate-v1`, `POST /v2/dictate`) with `output_rules`, which hears the
+clip and writes it as a JSON bill in one call (0.6–1.5 s live). This replaces
+the planned Saaras → 105B chain: one call instead of two, and Dictate writes
+spoken numbers as digits in its finished text.
+- **No invented numbers.** `lib/spoken.ts` keeps an amount only if that figure
+  appears in what Dictate heard; anything else is dropped and left blank. The
+  total is a said total, else the sum of the lines worked out in code (the
+  model is told never to add up), else blank.
+- **Same trust rule as a scan.** The draft opens on the confirm screen with a
+  "You said “…”" card; nothing saves until the user presses Save. Saved with
+  `source = 'voice'`, `source_type = 'spoken'`.
+- The user's 30 most-used shop names go in Dictate's `vocabulary`, so
+  "Ratnadeep" comes back as they write it.
+- `language_code: "auto"` (Dictate rejects Saaras's `"unknown"`). Saaras stays
+  for Knows you and Ask, where the text goes back into a box to edit.
+- **Spending rules (a rules table and checker) were dropped** after an honest
+  review: mostly counting code that overlapped caps, and it needed a
+  migration. The time goes to Say it, a vendor monthly-bill check, and Ask
+  noticing habits from history.
+

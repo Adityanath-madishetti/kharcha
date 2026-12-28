@@ -156,6 +156,12 @@ the conversation. Newest day first.
   notes that bear on the question; Knows you keeps "once a week"; Analysis
   shows "Swiggy: 8 orders against 4, same price" and the fees; November stays
   quiet; Home shows a cap alert. `npm run try:review`. Tests: 308.
+- **Say it (D38):** speak an expense in any Indian language or English; Sarvam
+  Dictate (`dictate-v1`) hears it and writes a draft bill (shop, items,
+  quantities, amounts, categories, "yesterday" → date) that opens on the
+  confirm screen under "You said “…”". Amounts not actually said are dropped.
+  On Home (two tiles) and Add, no longer "Coming soon". 7 live cases pass
+  (`npm run try:say`). Tests: 323. Spending rules dropped.
 
 ### Next (Dec 26 — discuss each with the builder before building)
 
