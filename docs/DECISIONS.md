@@ -497,3 +497,35 @@ demo (`public/demo/milk-card.png`, served without sign-in) and a matching
 arrangement sentence, and runs both through the same Doc AI and 105B calls a
 real card uses, so a judge without a milk card sees the real feature, not a
 canned result. The card is self-made; no stranger's bill is used.
+
+### D43 — Language picker: English plus one of ten, labels by 105B, answers in both
+**Dec 28.** Builds D25, widened from five languages to ten at the builder's
+request ("I want to be versatile"): Hindi, Bengali, Marathi, Telugu, Tamil,
+Gujarati, Kannada, Malayalam, Odia, Punjabi. That is the set Sarvam covers end
+to end (read, hear, translate, write, speak); Saaras still hears 22 whatever is
+picked. Odia has no Bulbul voice, so Odia answers are shown and the English one
+is spoken.
+- **Stored in a cookie** (`kharcha-lang`, one year, httpOnly), not
+  `profiles.preferred_language`: works before sign-in and for guests, needs no
+  migration, and server pages read it without a query. Per device, not per
+  account. Guest mode starts in Telugu unless the device already chose.
+- **Labels are translated once, offline, by Sarvam 105B** (`npm run i18n`,
+  `lib/i18n/ui.json`, committed), not by Translate as D25 planned. Tried first:
+  `mayura:v1` in modern-colloquial kept most labels in English ("Budget",
+  "Monthly bill"), and without context misread short ones ("Left to spend" →
+  "leaving to spend"). 105B gets each label with a note on where it appears,
+  and code checks every result (right script, no Latin words, figures kept);
+  a failing label shows English alone. Three hand fixes live in the script.
+- **Shown as English with the translation under it** (`<T>` in
+  `components/kharcha/lang.tsx`); a test fails if a `<T>` label is missing.
+- **Ask and the Analysis note are written in both** languages from the same
+  facts, two 105B calls in parallel, each checked as before. For Ask the second
+  language is the question's own when it isn't English, else the picked one.
+- **A sound opening is kept** (`soundOpening` in `lib/ask.ts`): when 105B's
+  last sentence adds a figure it made up ("₹619 a day", "₹50 on chai"), the
+  sentences before it are kept if they pass every check, instead of falling
+  back to the plain English answer. Odia had lost its answer 4 runs in 6; live
+  after the change, 30 of 30 runs across the ten languages kept theirs.
+- Entry points are never buried: a globe chip in the Home header and on the
+  sign-in screen, plus the profile menu.
+

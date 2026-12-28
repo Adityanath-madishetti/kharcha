@@ -1,7 +1,7 @@
 import "server-only";
 import { safeErrorMessage, sarvam } from "./client";
 import { CHAT_MODEL } from "./chat";
-import { capBroken, checkAnswer, inventsNote, LANGUAGE_LABEL, plainAnswer, type AnswerLanguage, type AskFacts } from "@/lib/ask";
+import { capBroken, checkAnswer, inventsNote, soundOpening, LANGUAGE_LABEL, plainAnswer, type AnswerLanguage, type AskFacts } from "@/lib/ask";
 import { ordinal } from "@/lib/habits";
 
 // Sarvam 105B writes Ask's answer: two or three sentences around figures that
@@ -124,7 +124,9 @@ export async function writeAnswer(question: string, facts: AskFacts, lang: Answe
       );
       const raw = (res.choices?.[0]?.message?.content ?? "").replace(/\s+/g, " ").trim().replace(/^["“]|["”]$/g, "");
       const text = raw.charAt(0).toUpperCase() + raw.slice(1);
-      if (text && text.length <= 600 && checkAnswer(text, facts) && opensRight(text, facts, lang) && !inventsNote(text, facts)) return { text, fromModel: true };
+      const ok = (t: string) => t.length <= 600 && checkAnswer(t, facts) && opensRight(t, facts, lang) && !inventsNote(t, facts);
+      const sound = text ? soundOpening(text, ok) : null;
+      if (sound) return { text: sound, fromModel: true };
       console.warn("ask: 105B reply rejected:", text ? `number check or length: ${text.slice(0, 200)}` : `empty (finish_reason ${res.choices?.[0]?.finish_reason})`);
     } catch (err) {
       console.error("ask: 105B failed:", safeErrorMessage(err));

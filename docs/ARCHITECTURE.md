@@ -55,8 +55,8 @@ flowchart TB
     user(["Phone browser"])
 
     subgraph vercel["Vercel: Next.js 16 app, functions in bom1 Mumbai"]
-        proxy["proxy.ts<br/>refreshes the Supabase session on every request,<br/>sends signed-out users to /login"]
-        pages["Server pages<br/>/ home: budget, left to spend, still to come, category bars, recent<br/>/knows: what Kharcha knows<br/>/ask: can I afford this?<br/>/analysis: pace, limits, what moved, paid more<br/>/add, /check (monthly bill), /spending, /bills/id, /bills/id/edit<br/>/login, /login/email"]
+        proxy["proxy.ts<br/>refreshes the Supabase session on every request,<br/>sends signed-out users to /login<br/>(except /login, /auth, /language)"]
+        pages["Server pages<br/>/ home: budget, left to spend, still to come, category bars, recent<br/>/knows: what Kharcha knows<br/>/ask: can I afford this?<br/>/analysis: pace, limits, what moved, paid more<br/>/add, /check (monthly bill), /spending, /bills/id, /bills/id/edit<br/>/language: English plus one (cookie)<br/>/login, /login/email"]
         client["Client components<br/>add-flow.tsx: choose, say it, reading, error, confirm<br/>bill-check.tsx: card, arrangement, worked sum<br/>receipt-form.tsx: confirm and correct, Show in English<br/>spending-list.tsx: search (with transliteration) and category filter<br/>knows-input.tsx, card-editor.tsx, knowledge-item.tsx<br/>voice-button.tsx: record up to 30 s<br/>ask-box.tsx: question, verdict, figures, Hear it<br/>analysis-note.tsx: fetches the note"]
         authActions["Server actions<br/>app/login/actions.ts<br/>signIn, signUp, signInWithGoogle, signOut<br/>tryDemo: anonymous guest + demo seed"]
         callback["Route handler<br/>GET /auth/callback<br/>exchangeCodeForSession"]
@@ -550,25 +550,25 @@ Reached from Home ("Add a kharcha") and from Add, right after Type it (D42).
 "Try with a sample card" sends `public/demo/milk-card.png` and a matching
 sentence through the same two routes, so the sample is a real read.
 
-## 11. Planned, not built yet
+## 11. Language: English plus one
 
 ```mermaid
 flowchart LR
-    app["Kharcha app<br/>(built)"]
-
-    subgraph planned["Planned"]
-        lang["Language picker<br/>one extra language beside English"]
-    end
-
-    llm2["Sarvam 105B<br/>sarvam-105b (built: Knows you, Ask, Analysis note)"]
-
-    app -.-> lang
-    lang -.-> llm2
-
-    classDef todo stroke-dasharray: 5 5,fill:#f6f6f6,color:#555
-    class lang todo
+    U["User"] -->|"picks on /language<br/>(chip on Home and sign-in)"| C["cookie kharcha-lang"]
+    C --> L["root layout: LangProvider"]
+    L --> T["T labels: English + translation<br/>from lib/i18n/ui.json"]
+    C --> A["POST /api/ask, /api/analysis/note"]
+    A -->|"same facts, two calls"| M["Sarvam 105B<br/>English + the second language"]
+    A -->|"the non-English one"| B["Bulbul (bulbul:v4-flash)<br/>Odia: English voice"]
+    S["npm run i18n (offline)"] -->|"label + where it appears"| M2["Sarvam 105B"]
+    M2 -->|"checked: script, no Latin, figures"| J["lib/i18n/ui.json (committed)"]
+    J --> T
 ```
 
-The rule for these when they land: every figure comes from SQL or code, and
-Sarvam models only read input or write prose around numbers they were handed.
-Also not built: keeping receipt images in Supabase Storage.
+The picker offers English and ten Indian languages (D43). Labels are looked
+up, never translated at run time; answers are written in both languages from
+the same figures and checked like any other answer.
+
+## 12. Planned, not built yet
+
+Keeping receipt images in Supabase Storage.

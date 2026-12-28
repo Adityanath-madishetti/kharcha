@@ -4,10 +4,12 @@ import { habitFor, type HabitBill } from "@/lib/habits";
 import { todayIST } from "@/lib/dates";
 import { loadHome } from "@/lib/khata";
 import { loadKnowledge } from "@/lib/knows";
-import { answerLanguage, askFacts, askTimes, guessCategory, MAX_QUESTION, MAX_TIMES } from "@/lib/ask";
+import { answerLanguage, askFacts, type AnswerLanguage, askTimes, guessCategory, MAX_QUESTION, MAX_TIMES } from "@/lib/ask";
 import { isCategory } from "@/lib/categories";
 import { resolvePrice, userPrice, type Price } from "@/lib/price";
 import { writeAnswer } from "@/lib/sarvam/ask";
+import { pickVoice } from "@/lib/voice";
+import { currentLang } from "@/lib/i18n/server";
 import { readPrice } from "@/lib/sarvam/price";
 
 // "Can I afford this?" The price is read from the question by two readers and
@@ -99,10 +101,25 @@ export async function POST(req: Request) {
   });
   // Only for a one-off purchase: "₹120 a day for 4 days" isn't a habit check.
   facts.habit = times === 1 ? habitFor(question, category, recent, todayIST(), read?.shop) : null;
+  // English is always shown, plus one more language (D43): the question's own
+  // language when it isn't English, else the one picked on this device. Both
+  // are written at once from the same facts and checked the same way.
   const lang = answerLanguage(question, spoken);
-  const { text, fromModel } = await writeAnswer(question, facts, lang);
+  const picked = await currentLang();
+  const second: AnswerLanguage | null = lang !== "en-IN" ? "en-IN" : picked !== "en-IN" ? picked : null;
+  const [first, other] = await Promise.all([
+    writeAnswer(question, facts, lang),
+    second ? writeAnswer(question, facts, second) : Promise.resolve(null),
+  ]);
   // The fallback answer is English: say so, so it is read in an English voice.
-  return NextResponse.json({ question, lang: fromModel ? lang : "en-IN", facts, answer: text, fromModel, price, daily });
+  const firstLang: AnswerLanguage = first.fromModel ? lang : "en-IN";
+  const otherLang: AnswerLanguage | null = other && second ? (other.fromModel ? second : "en-IN") : null;
+  const also = other && otherLang && otherLang !== firstLang ? { lang: otherLang, answer: other.text } : null;
+  return NextResponse.json({
+    question, lang: firstLang, facts, answer: first.text, fromModel: first.fromModel, also,
+    voice: pickVoice([{ lang: firstLang, text: first.text }, ...(also ? [{ lang: also.lang, text: also.answer }] : [])]),
+    price, daily,
+  });
 }
 
 // The last ten weeks of bills, for habits ("your 4th Swiggy order in 7 days").

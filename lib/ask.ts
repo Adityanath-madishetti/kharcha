@@ -272,6 +272,19 @@ export function numbersIn(text: string): number[] {
 }
 
 // The reply is usable only if every number in it was handed over.
+// The longest run of opening sentences that passes `ok`, or null. When the
+// model adds a last sentence with a figure it made up ("₹50 a day on chai"),
+// the sentences before it are still a sound answer; the made-up one goes.
+export function soundOpening(text: string, ok: (t: string) => boolean): string | null {
+  if (ok(text)) return text;
+  const parts = text.split(/(?<=[.!?।])\s+/u);
+  for (let n = parts.length - 1; n >= 1; n--) {
+    const t = parts.slice(0, n).join(" ").trim();
+    if (t && ok(t)) return t;
+  }
+  return null;
+}
+
 export function checkAnswer(text: string, f: AskFacts): boolean {
   const allowed = allowedNumbers(f);
   return numbersIn(text).every((n) => allowed.has(round2(n)) || allowed.has(Math.round(n)));

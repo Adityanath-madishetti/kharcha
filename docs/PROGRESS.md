@@ -177,6 +177,12 @@ the conversation. Newest day first.
   right after Type it, a plain explanation box at the top of `/check`, and
   "Try with a sample card": a self-made Nov milk card (`public/demo/milk-card.png`)
   run through the real Doc AI read and 105B fill-in, ending at "₹310 more".
+- **Language picker (D43):** English plus one of ten Indian languages, from a
+  globe chip on Home and the sign-in screen (`/language`, a cookie). Labels
+  show English with the translation under it, translated once by 105B and
+  checked by code (`npm run i18n`, `lib/i18n/ui.json`, 63 labels × 10). Ask's
+  answer and the Analysis note come in both languages; Ask speaks the second.
+  Guest mode starts in Telugu. Tests: 372.
 
 ### Next (Dec 26 — discuss each with the builder before building)
 

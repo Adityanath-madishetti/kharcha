@@ -8,7 +8,7 @@ import { Bone } from "@/components/kharcha/skeleton";
 // asks the server for Sarvam 105B's wording and swaps it in when it arrives.
 // If that fails, the plain sentence stays: same facts, plainer words.
 
-type Note = { text: string; fromModel: boolean; lang: string };
+type Note = { text: string; fromModel: boolean; lang: string; also?: { text: string; lang: string } | null };
 
 export function AnalysisNote({ fallback, ask, month = "this" }: { fallback: string; ask: boolean; month?: "this" | "last" }) {
   const [note, setNote] = useState<Note | null>(ask ? null : { text: fallback, fromModel: false, lang: "en-IN" });
@@ -31,6 +31,11 @@ export function AnalysisNote({ fallback, ask, month = "this" }: { fallback: stri
       {note ? (
         <>
           <p lang={note.lang} className="text-base leading-normal font-medium text-ink">{note.text}</p>
+          {note.also && (
+            <p lang={note.also.lang.slice(0, 2)} className="border-t-[1.5px] border-dashed border-line pt-1.5 text-base leading-normal font-medium text-ink-soft">
+              {note.also.text}
+            </p>
+          )}
           {note.fromModel && (
             <span className="flex items-center gap-1.5 text-xs text-faint-ink">
               <Sparkles className="size-3" aria-hidden="true" />

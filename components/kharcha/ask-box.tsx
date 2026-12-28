@@ -11,6 +11,9 @@ import type { Price } from "@/lib/price";
 import { parseRupees } from "@/lib/budget";
 import { VoiceButton } from "./voice-button";
 import { btn, inr } from "./ui";
+import { T, useLang } from "./lang";
+import { withMine } from "@/lib/i18n/examples";
+import type { UiLang } from "@/lib/i18n/languages";
 
 // Ask before you buy: type or say the question → /api/ask works out the
 // figures and Sarvam 105B words the answer in the question's language →
@@ -20,7 +23,12 @@ import { btn, inr } from "./ui";
 
 const EXAMPLES = ["Can I afford ₹3,000 headphones?", "ఈ నెల 2000 పెట్టి షూస్ కొనచ్చా?", "क्या मैं 5000 का फ़ोन ले सकता हूँ?"];
 
-type Result = { question: string; lang: AnswerLanguage; facts: AskFacts; answer: string; fromModel: boolean; price: Price; daily?: boolean };
+type Said = { lang: AnswerLanguage; text: string };
+type Result = {
+  question: string; lang: AnswerLanguage; facts: AskFacts; answer: string; fromModel: boolean; price: Price; daily?: boolean;
+  also?: { lang: AnswerLanguage; answer: string } | null; // the same answer in the second language (D43)
+  voice?: Said | null; // the one to read aloud
+};
 type Extra = { times?: number; category?: string | null };
 
 const VERDICT = {
@@ -34,6 +42,7 @@ const VERDICT = {
 const dayMonth = (iso: string) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
 
 export function AskBox() {
+  const examples = withMine(EXAMPLES, EXAMPLES[0], useLang(), 3);
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(false);
   const [listening, setListening] = useState(false); // recording or transcribing
@@ -82,10 +91,12 @@ export function AskBox() {
 
   async function loadAudio(r: Result) {
     if (r.facts.verdict === "no_budget") return;
+    const say: Said | null = r.voice === undefined ? { lang: r.lang, text: r.answer } : r.voice;
+    if (!say) return;
     const id = askId.current;
     setAudio("loading");
     try {
-      const res = await fetch("/api/speak", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: r.answer, lang: r.lang }) });
+      const res = await fetch("/api/speak", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: say.text, lang: say.lang }) });
       const body = await res.json().catch(() => null);
       if (id !== askId.current) return; // asked again meanwhile: this voice is for an old answer
       if (!res.ok || !body?.audio) return setAudio("unavailable");
@@ -113,6 +124,8 @@ export function AskBox() {
   if (result) {
     const f = result.facts;
     const v = VERDICT[capBroken(f) ? "cap" : f.verdict];
+    // The badge's second language is the answer's: a Hindi question gets a Hindi badge.
+    const badgeLang = (result.lang !== "en-IN" ? result.lang : result.also?.lang) as UiLang | undefined;
     // Ask again with one thing changed, keeping the user's other choices.
     const reask = (patch: { amount?: number } & Extra) =>
       ask(result.question, spokenIn.current, patch.amount ?? (result.price.source === "user" ? f.unit : undefined), {
@@ -125,12 +138,17 @@ export function AskBox() {
           You asked <q className="font-semibold text-ink">{result.question}</q>
         </p>
         <div className="flex flex-col gap-3 rounded-[20px] border-2 border-ink bg-white p-4 shadow-khata">
-          <span className={`self-start rounded-full px-3 py-1 text-[15px] font-extrabold ${v.cls}`}>{v.label}</span>
+          <span className={`self-start rounded-full px-3 py-1 text-[15px] font-extrabold ${v.cls}`}><T inline lang={badgeLang}>{v.label}</T></span>
           <p lang={result.lang.slice(0, 2)} className="text-[19px] leading-snug font-semibold text-ink">{result.answer}</p>
+          {result.also && (
+            <p lang={result.also.lang.slice(0, 2)} className="border-t-[1.5px] border-dashed border-line pt-3 text-[17px] leading-snug font-semibold text-ink-soft">
+              {result.also.answer}
+            </p>
+          )}
           {audio !== "none" && audio !== "unavailable" && (
             <button type="button" onClick={toggle} disabled={audio === "loading"} className="inline-flex h-11 items-center gap-2 self-start rounded-full border-2 border-plum px-4 text-[15px] font-extrabold text-plum hover:bg-blush/40 disabled:opacity-60">
               {audio === "playing" ? <Pause className="size-4" aria-hidden="true" /> : <Volume2 className="size-4" aria-hidden="true" />}
-              {audio === "loading" ? "Getting the voice…" : audio === "playing" ? "Pause" : "Hear it"}
+              {audio === "loading" ? "Getting the voice…" : audio === "playing" ? "Pause" : <span><T inline>Hear it</T></span>}
             </button>
           )}
           <PriceNote price={result.price} amount={f.unit} onPick={(n) => reask({ amount: n })} />
@@ -225,7 +243,7 @@ export function AskBox() {
           </p>
         </div>
         <button type="button" onClick={() => { askId.current++; player.current?.pause(); setResult(null); setQuestion(""); }} className={btn.outline}>
-          Ask something else
+          <span><T inline>Ask something else</T></span>
         </button>
       </section>
     );
@@ -234,7 +252,7 @@ export function AskBox() {
   return (
     <section aria-label="Ask Kharcha" className="flex flex-col gap-2.5 rounded-[20px] border-2 border-ink bg-white p-3.5 shadow-khata">
       <label htmlFor="ask-text" className="text-[19px] leading-tight font-extrabold text-plum">
-        Thinking of buying something?
+        <T>Thinking of buying something?</T>
       </label>
       <p id="ask-hint" className="text-[14px] leading-snug text-muted-ink">
         Ask with the price, typed or spoken, in any language. Kharcha checks it against your budget, payments and goals.
@@ -253,7 +271,7 @@ export function AskBox() {
       />
       {!question && !listening && (
         <div className="flex flex-wrap gap-1.5" aria-label="Examples">
-          {EXAMPLES.map((ex) => (
+          {examples.map((ex) => (
             <button key={ex} type="button" onClick={() => setQuestion(ex)} className="min-h-9 rounded-full border-[1.5px] border-edge bg-cream px-3 text-left text-[14px] font-semibold text-ink-soft hover:border-ink">
               {ex}
             </button>
@@ -280,7 +298,7 @@ export function AskBox() {
       />
       <button type="button" onClick={() => ask(question, null)} disabled={asking || listening || !question.trim()} className={btn.primary}>
         <MessageCircleQuestion className="size-5" aria-hidden="true" />
-        {asking ? "Checking…" : "Ask Kharcha"}
+        {asking ? "Checking…" : <span><T inline>Ask Kharcha</T></span>}
       </button>
       {asking && <p role="status" className="text-center text-[14px] text-muted-ink">Checking your budget, payments and goals…</p>}
     </section>
