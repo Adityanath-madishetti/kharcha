@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { signOut } from "@/app/login/actions";
+import { SignOutForm } from "./sign-out-form";
 import { LANG_INFO } from "@/lib/i18n/languages";
 import { LangChip } from "./lang-chip";
 import { T, useLang } from "./lang";
@@ -85,11 +85,11 @@ export function AccountMenu({
           </DropdownMenuItem>
         </div>
         <DropdownMenuSeparator className="m-0 border-t-[1.5px] border-dashed border-line bg-transparent" />
-        <form action={signOut} className="py-1">
+        <SignOutForm className="py-1">
           <DropdownMenuItem asChild className={`${item} w-full text-danger focus:text-danger`}>
             <button type="submit"><LogOut className="size-[22px] text-danger" />{guest ? "Leave sample data" : "Sign out"}</button>
           </DropdownMenuItem>
-        </form>
+        </SignOutForm>
       </DropdownMenuContent>
     </DropdownMenu>
     </div>

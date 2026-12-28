@@ -129,7 +129,7 @@ export function KnowledgeItem({
           )}
           {status?.paid && (
             <button type="button" disabled={pending} onClick={() => run(() => unmarkPaid(row.id))} className="inline-flex h-10 items-center rounded-[12px] border-2 border-ink px-3 text-[14px] font-bold">
-              Not paid yet
+              Mark not paid
             </button>
           )}
           <button

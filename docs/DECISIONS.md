@@ -561,13 +561,68 @@ that future by talking to it.
   invent figures in. Code ranks cuts by that × the habit's cost this month.
   Live: Swiggy 0.94, chai 0.93, movies 0.97, auto 0.47, kirana 0.04,
   vegetables 0.08, medicine 0.13, in ≈0.4 s.
-- **Lock in saves Knows-you cards**, no new table: a one-off becomes a dated
-  payment, a cap stays a cap, a habit change becomes a monthly cap on its
-  category at what the plan now expects it to cost (rounded up to ₹50). So
-  Home, Ask and Analysis follow the plan through machinery that already
-  exists. The server works the cards out again from the user's data; nothing
-  is saved without the user seeing the list and tapping Save.
+- **Saving a plan** (revised the same evening, after the first browser check
+  turned "stop chai" into a ₹1,900 dining cap that overwrote the user's own
+  ₹3,000 one): a one-off becomes a dated payment that counts only in its
+  month; a cap is saved only when the user asked for a limit, and says which
+  cap it replaces; habit changes become one "Plan for <month>" note on Knows
+  you (Ask reads it) and stay on this phone for the calendar. No new table.
+  The server works it all out again from the user's data; nothing is saved
+  without the user seeing the list and tapping Save.
 - **The month**: this one, unless a week or less is left, then next month.
   A later month with no budget of its own uses the latest budget, and says so.
 - **Not used:** Voice Agents (a WebSocket proxy outside Vercel and ₹3.50/min),
   Content Studio (its only API is dubbing), Cowork (no API).
+
+### D45 — Plan becomes a chat with Kharcha: tools, web search, cards
+
+**Dec 28, night.** The builder found the first Plan tab confusing and
+restrictive ("is it even chattable?"): one box that only took planning
+requests and refused everything else. They asked for a capable chat that uses
+what Sarvam offers, can look things up on real websites, review bills and
+move around the app, and is not restricted.
+- **One chat for everything about money**, opening on how the month goes (no
+  model call, instant) with suggestion chips. Reading changes nothing; the
+  plan changes only when the user asks for a change, and even then it's a
+  preview until Save (the trust rule).
+- **Read tools over the user's own bills** (`lib/ledger.ts`, pure, tested):
+  find bills by shop/item/category/dates, add up spending by shop, category,
+  item, month or weekday, an item's price history with the usual price per
+  unit at each shop, and **check one bill** line by line (do the lines add up,
+  repeated lines, service charge, packaging/delivery/platform fees with their
+  share, tax lines and unequal CGST/SGST, items dearer than usual). Plus what
+  Kharcha knows, the month, habits and past months.
+- **Web search through Sarvam Managed Agents** (`lib/sarvam/web.ts`): a Sarvam
+  agent on `sarvam-105b` with the built-in `web_search`, found or created once
+  per account by name. Live: petrol in Hyderabad in 5.6 s from 5 pages; the
+  service-charge rule from consumeraffairs.gov.in and pib.gov.in in 7.8 s.
+  Only the text the search tools returned counts as a source for numbers, not
+  the web agent's own summary. Every page shows as a link on a card. Other
+  options were worse: Brave and Google search are paid or closed, Tavily's
+  keyless mode was rate-limited, shopping sites forbid scraping.
+- **Compare options** rehearses 2–3 alternatives side by side without adding
+  them to the plan. **Open a screen**: a whitelist (`lib/plan-pages.ts`,
+  checked on the server and again in the browser); it navigates only when the
+  user said "take me to", otherwise it shows a button. All spending takes
+  `?q=` for this.
+- **Cards come from tool results**, never from the model's words; replies may
+  use short lists and bold. The number check now trims by sentence or line
+  (`soundPrefix`), and allows the user's earlier messages, the dates, and
+  0–10. Replies can be read out by Bulbul. Every step shows which Sarvam
+  product did it, and each reply shows "Sarvam 105B · N tools · X s".
+- **The first browser check found the model subtracting** ("₹3,641 left, down
+  from ₹1,787"; "cut ₹6,000" when ₹4,213 was short). Now every change, compare
+  and cut result carries the difference and the shortfall in words, worked out
+  in code ("₹1,854 more left at the end than as planned now", "₹4,213 short"),
+  and the prompt says to use those. Re-run live: all correct. Compare options
+  can hold several changes ("stop Swiggy and chai").
+- **Kept on the phone per account.** The chat thread and unsaved plan changes
+  were in localStorage under fixed keys, so the next account on the same phone
+  saw them. Keys now carry the user id, other accounts' keys are removed on
+  load, and sign-out (or leaving sample data) clears all of it.
+- Limits: 8 rounds, a 48 s deadline inside the route's 60 s, messages up to
+  1,000 characters, the last 12 turns. Cost about ₹0.2–0.5 a message.
+- **Not used:** `/v2/responses` (keeps no state, no built-in tools: no gain
+  over chat completions); data.gov.in mandi prices (needs a personal key, and
+  web search covers prices); embeddings (search by words is enough at this size).
+

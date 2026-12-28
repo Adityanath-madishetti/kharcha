@@ -21,8 +21,8 @@ type Row = {
   line_items: { description: string; description_en: string | null; category: string | null; amount: number | null }[];
 };
 
-export function SpendingList({ rows, today }: { rows: Row[]; today: string }) {
-  const [q, setQ] = useState("");
+export function SpendingList({ rows, today, initialQuery = "" }: { rows: Row[]; today: string; initialQuery?: string }) {
+  const [q, setQ] = useState(initialQuery);
   const [cat, setCat] = useState<string | null>(null);
   // "tamata" typed against Telugu slips: Sarvam Transliterate gives టమాటా,
   // which the search matches too. Only when the bills use another script.

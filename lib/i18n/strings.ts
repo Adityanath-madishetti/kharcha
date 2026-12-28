@@ -76,7 +76,7 @@ export const UI_TEXT = {
   "Plan your month": "screen title: plan this month's spending before it happens",
   "Plan with Kharcha": "card title: talk to the app to plan the month (Kharcha is the app's name)",
   "Your plan": "heading: the list of changes the user made to this month's plan",
-  "Lock in the plan": "button: save the month's plan",
+  "Save the plan": "button: save the month's plan",
   "As usual": "chart legend: what happens if the month goes like the last few months",
   "Your month, day by day": "heading over a calendar of expected spending for each day",
   Habits: "heading: regular spending habits found in the user's bills, like food delivery or autos",

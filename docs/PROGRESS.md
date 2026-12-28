@@ -192,6 +192,19 @@ the conversation. Newest day first.
   figure comes from `lib/rehearse.ts`; "Lock in the plan" saves payments and
   caps to Knows you after the user confirms. Live: wedding, Telugu "Swiggy only
   on Fridays" and "what should I cut" all correct. Tests: 400.
+- **Plan becomes a chat with Kharcha (D45):** one capable chat for anything
+  about money. It reads the user's bills (find bills, totals by shop/category/
+  item/month/weekday, an item's prices by shop), checks a bill line by line
+  (totals, repeats, service charge and fees, GST lines, dearer than usual),
+  looks things up on the web through **Sarvam Managed Agents** (`web_search`,
+  sources shown as links), compares plan options side by side, and opens app
+  screens. Steps stream with the Sarvam product that did each; cards come
+  from tool results; replies can be heard with Bulbul. Wording fixed to "last
+  3 months", and the opening message says why it's looking at January.
+  Live on demo data: Swiggy in November (1.1 s), last Swiggy bill check
+  (1.1 s), cheapest tomatoes (0.8 s), service-charge rule from
+  consumeraffairs.gov.in (7.8 s), Telugu "why did December cost more"
+  (4.2 s), wedding plan (4.4 s). Tests: 430.
 
 ### Next (Dec 26 — discuss each with the builder before building)
 

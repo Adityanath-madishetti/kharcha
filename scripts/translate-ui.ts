@@ -22,6 +22,7 @@ type Target = Exclude<UiLang, "en-IN">;
 // Hand corrections, applied on every run, for labels the model got wrong or
 // that failed the checks for a harmless reason (Bengali digits for 5).
 const FIXES: Partial<Record<UiString, Partial<Record<Target, string>>>> = {
+  "Save the plan": { "ta-IN": "திட்டத்தைச் சேமிக்கவும்" },
   Khata: { "hi-IN": "खाता", "ta-IN": "கணக்கு" },
   "Ask Kharcha": { "ta-IN": "கர்ச்சாவிடம் கேளுங்கள்" },
   "Rent is ₹8,000 on the 5th": { "bn-IN": "ভাড়া 5 তারিখে ₹8,000" },

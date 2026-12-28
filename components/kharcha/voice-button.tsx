@@ -48,6 +48,7 @@ export function VoiceButton({
   endpoint = "/api/speech",
   sendingLabel = "Saaras is writing it down…",
   className,
+  iconOnly = false,
 }: {
   onText?: (text: string, language: string | null) => void;
   onBody?: (body: Reply) => void; // the route's reply, for routes that return more than text
@@ -58,6 +59,7 @@ export function VoiceButton({
   endpoint?: string;
   sendingLabel?: string;
   className?: string;
+  iconOnly?: boolean; // show only the mic; the label stays for screen readers
 }) {
   const supported = useSyncExternalStore(noop, canRecord, () => false);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -202,7 +204,9 @@ export function VoiceButton({
       className={className ?? "inline-flex h-12 items-center justify-center gap-2 rounded-[14px] border-2 border-plum bg-white px-4 text-[16px] font-extrabold text-plum transition hover:bg-blush/40 active:translate-y-px disabled:opacity-60"}
     >
       <Mic className="size-5" aria-hidden="true" />
-      {phase === "starting" ? "Starting mic…" : phase === "sending" ? sendingLabel : label}
+      {iconOnly ? (
+        phase === "sending" ? <span className="size-2 animate-pulse rounded-full bg-plum" aria-label={sendingLabel} /> : <span className="sr-only">{phase === "starting" ? "Starting mic…" : label}</span>
+      ) : phase === "starting" ? "Starting mic…" : phase === "sending" ? sendingLabel : label}
     </button>
   );
 }

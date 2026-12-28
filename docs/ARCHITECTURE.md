@@ -29,6 +29,7 @@ flowchart LR
     translit["Sarvam Transliterate"]
     tts["Sarvam Bulbul<br/>bulbul:v4-flash"]
     prismCtx["Sarvam Prism<br/>sarvam-prism"]
+    webCtx["Sarvam Managed Agents<br/>web_search on sarvam-105b"]
 
     user -- "HTTPS: sign in, scan or type a bill, confirm, browse" --> kharcha
     kharcha -- "Auth and SQL as the signed-in user, RLS enforced" --> supabase
@@ -40,6 +41,7 @@ flowchart LR
     kharcha -- "Ask's answer to speech, server-side" --> tts
     kharcha -- "Plan: tool calls on Token Factory v2, server-side" --> llm
     kharcha -- "Plan: want or need, per habit" --> prismCtx
+    kharcha -- "Plan chat: look up prices and rules on the web" --> webCtx
     kharcha -- "Spoken expense to a draft bill, server-side" --> dictate
     kharcha -- "Search word to Telugu or Hindi script, server-side" --> translit
 ```
@@ -60,7 +62,7 @@ flowchart TB
     subgraph vercel["Vercel: Next.js 16 app, functions in bom1 Mumbai"]
         proxy["proxy.ts<br/>refreshes the Supabase session on every request,<br/>sends signed-out users to /login<br/>(except /login, /auth, /language)"]
         pages["Server pages<br/>/ home: budget, left to spend, still to come, category bars, recent<br/>/knows: what Kharcha knows<br/>/ask: can I afford this?<br/>/analysis: pace, limits, what moved, paid more<br/>/plan: rehearse the month, plan with Kharcha<br/>/add, /check (monthly bill), /spending, /bills/id, /bills/id/edit<br/>/language: English plus one (cookie)<br/>/login, /login/email"]
-        client["Client components<br/>add-flow.tsx: choose, say it, reading, error, confirm<br/>bill-check.tsx: card, arrangement, worked sum<br/>receipt-form.tsx: confirm and correct, Show in English<br/>spending-list.tsx: search (with transliteration) and category filter<br/>knows-input.tsx, card-editor.tsx, knowledge-item.tsx<br/>voice-button.tsx: record up to 30 s<br/>ask-box.tsx: question, verdict, figures, Hear it<br/>analysis-note.tsx: fetches the note<br/>plan-screen.tsx: rehearsal, planner, calendar, habits"]
+        client["Client components<br/>add-flow.tsx: choose, say it, reading, error, confirm<br/>bill-check.tsx: card, arrangement, worked sum<br/>receipt-form.tsx: confirm and correct, Show in English<br/>spending-list.tsx: search (with transliteration) and category filter<br/>knows-input.tsx, card-editor.tsx, knowledge-item.tsx<br/>voice-button.tsx: record up to 30 s<br/>ask-box.tsx: question, verdict, figures, Hear it<br/>analysis-note.tsx: fetches the note<br/>plan-screen.tsx, plan-chat.tsx, plan-cards.tsx, plan-month.tsx: chat, cards, month, calendar, habits"]
         authActions["Server actions<br/>app/login/actions.ts<br/>signIn, signUp, signInWithGoogle, signOut<br/>tryDemo: anonymous guest + demo seed"]
         callback["Route handler<br/>GET /auth/callback<br/>exchangeCodeForSession"]
         dataActions["Server actions<br/>app/actions.ts<br/>saveReceipt, updateReceipt, deleteReceipt, setBudget<br/>saveKnowledge, updateKnowledge, deleteKnowledge, markPaid, unmarkPaid"]
@@ -73,11 +75,11 @@ flowchart TB
         vendorApi["Route handlers<br/>POST /api/vendor/read: card photo in, dates out<br/>POST /api/vendor/arrangement: sentence in, boxes out"]
         translitApi["Route handler<br/>POST /api/transliterate<br/>search word in, same word in Telugu/Hindi script out"]
         askApi["Route handler<br/>POST /api/ask<br/>question in, verdict + figures + answer out"]
-        planApi["Route handler<br/>POST /api/plan<br/>message in, streamed steps + changes + reply out<br/>Server action lockInPlan: changes to Knows-you cards"]
+        planApi["Route handler<br/>POST /api/plan<br/>message in, streamed steps, cards, changes, reply out<br/>lib/ledger.ts read tools over the bills<br/>Server action lockInPlan: changes to Knows-you cards"]
         speakApi["Route handler<br/>POST /api/speak<br/>answer text in, audio out"]
         noteApi["Route handler<br/>POST /api/analysis/note<br/>findings re-read, note out"]
         reads["lib/khata.ts, lib/prices.ts, lib/knows.ts, lib/analysis-data.ts reads<br/>+ budget.ts, knowledge.ts, ask.ts, price.ts, analysis.ts, categories.ts, pricing.ts, receipts.ts, dates.ts"]
-        sarvamLib["lib/sarvam<br/>client.ts, docai.ts, translate.ts, chat.ts, stt.ts, dictate.ts, vendor.ts, transliterate.ts, ask.ts, price.ts, analysis.ts, tts.ts, planner.ts, prism.ts<br/>server-only"]
+        sarvamLib["lib/sarvam<br/>client.ts, docai.ts, translate.ts, chat.ts, stt.ts, dictate.ts, vendor.ts, transliterate.ts, ask.ts, price.ts, analysis.ts, tts.ts, planner.ts, prism.ts, web.ts<br/>server-only"]
     end
 
     subgraph supa["Supabase"]
@@ -90,6 +92,7 @@ flowchart TB
     mayura["Sarvam Translate<br/>mayura:v1"]
     llm["Sarvam 105B<br/>sarvam-105b<br/>(v1, and Token Factory v2 for Plan)"]
     prism["Sarvam Prism<br/>sarvam-prism"]
+    web["Sarvam Managed Agents<br/>chat.sarvamclaw.sarvam.ai<br/>web_search"]
     stt["Sarvam Saaras<br/>saaras:v4"]
     dictate["Sarvam Dictate<br/>dictate-v1"]
     translit["Sarvam Transliterate"]
@@ -120,7 +123,7 @@ flowchart TB
     askApi -- "loadHome, loadKnowledge as user" --> reads
     askApi --> sarvamLib
     client -- "plan message, changes so far" --> planApi
-    planApi -- "loadPlanContext as user" --> reads
+    planApi -- "loadPlanContext, loadLedger as user" --> reads
     planApi --> sarvamLib
     client -- "answer to read out" --> speakApi
     client -- "note, please" --> noteApi
@@ -143,6 +146,7 @@ flowchart TB
     sarvamLib --> translit
     sarvamLib --> tts
     sarvamLib --> prism
+    sarvamLib -- "Bearer key, SSE" --> web
 ```
 
 Functions run in Vercel's Mumbai region (`bom1`, set in `vercel.json`), next to
@@ -578,23 +582,28 @@ The picker offers English and ten Indian languages (D43). Labels are looked
 up, never translated at run time; answers are written in both languages from
 the same figures and checked like any other answer.
 
-## 12. Plan: rehearse the month
+## 12. Plan: a chat with Kharcha
 
 ```mermaid
 flowchart LR
-    D[("bills (90 days) + Knows you + budget")] --> R["lib/rehearse.ts<br/>payments on dates, habits on weekdays,<br/>everyday spend, run-out day"]
-    R --> S["/plan screen<br/>outlook, chart, calendar, habits<br/>(recomputed in the browser)"]
-    U["User: typed or spoken (Saaras)"] --> P["POST /api/plan<br/>streams each step"]
-    P <-->|"tool calls"| M["Sarvam 105B on Token Factory<br/>/v2/chat/completions"]
-    P -->|"look_at_month, look_at_habits,<br/>change tools"| R
+    D[("bills + line items + Knows you + budget")] --> R["lib/rehearse.ts<br/>the month day by day,<br/>run-out day, compare options"]
+    D --> L["lib/ledger.ts<br/>find bills, totals, item prices,<br/>check one bill"]
+    R --> S["/plan screen<br/>opening outlook, chat, cards,<br/>calendar, habits, Your plan"]
+    U["User: typed or spoken (Saaras)"] --> P["POST /api/plan<br/>streams steps, cards, reply"]
+    P <-->|"tool calls, up to 8 rounds"| M["Sarvam 105B on Token Factory<br/>/v2/chat/completions"]
+    P -->|"read tools"| L
+    P -->|"month, habits, change tools,<br/>compare_options"| R
     P -->|"suggest_cuts: want or need?"| X["Sarvam Prism<br/>sarvam-prism"]
-    P -->|"checked changes + reply<br/>(numbers only from tools)"| S
-    S -->|"Lock in the plan (user confirms)"| K["lockInPlan: payments + caps<br/>in the knowledge table"]
+    P -->|"search_web"| W["Sarvam Managed Agents<br/>web_search: pages + citations"]
+    P -->|"cards from tool results,<br/>reply (numbers only from tools),<br/>open_page (whitelisted)"| S
+    S -->|"Listen"| B["Sarvam Bulbul"]
+    S -->|"Save the plan (user confirms)"| K["lockInPlan: payments, caps,<br/>a plan note in Knows you"]
     K --> D
 ```
 
 The model chooses what to look up and which edit to make; code works out every
-figure and checks every edit (D44). Nothing is saved until the user confirms.
+figure, builds every card and checks every edit (D44, D45). Reading changes
+nothing; plan changes are previews until the user saves them.
 
 ## 13. Planned, not built yet
 

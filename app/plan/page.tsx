@@ -7,20 +7,20 @@ import { monthName } from "@/lib/dates";
 import { loadPlanContext } from "@/lib/rehearse-data";
 import { currentUserId } from "@/lib/supabase/server";
 
-// Plan: rehearse your month before it happens (D44). The rehearsal is worked
-// out from the user's own bills and Knows-you cards by lib/rehearse.ts, in the
-// browser too, so a change moves the calendar at once. The planner (Sarvam
-// 105B on Token Factory, with Sarvam Prism for "what's a want") proposes
-// changes; nothing is saved until "Lock in the plan".
+// Plan: a chat with Kharcha about your money, opening on how the month goes
+// (D44, D45). Sarvam 105B on Token Factory works through tools over the user's
+// own bills; Sarvam Prism ranks what's a want; Sarvam's web search (Managed
+// Agents) looks up prices and rules. Plan changes are previews until "Save".
 
 export default async function PlanPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
-  if (!(await currentUserId())) redirect("/login");
+  const userId = await currentUserId();
+  if (!userId) redirect("/login");
   const ctx = await loadPlanContext((await searchParams).m ?? null);
-  const subtitle = ctx.budget != null ? `${monthName(ctx.month)} · rehearsed from your own bills` : `${monthName(ctx.month)} · set a budget to plan against`;
+  const subtitle = ctx.budget != null ? `Ask about your money, or plan ${monthName(ctx.month)}` : `Ask about your money · set a budget to plan ${monthName(ctx.month)}`;
   return (
     <Screen>
-      <Band title="Plan your month" subtitle={subtitle} />
-      <main className="flex flex-1 flex-col gap-5 px-5 pt-1.5 pb-6">
+      <Band title="Plan with Kharcha" subtitle={subtitle} />
+      <main className="flex flex-1 flex-col gap-4 px-5 pt-1.5">
         {ctx.failed && (
           <p role="alert" className="rounded-[14px] bg-notice px-3.5 py-3 text-[15px] font-medium text-notice-ink">
             Some of your data couldn&apos;t be read just now, so this plan may be incomplete. Try again in a moment.
@@ -28,6 +28,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         )}
         <PlanScreen
           key={ctx.month}
+          userId={userId}
           today={ctx.today}
           month={ctx.month}
           months={ctx.months}

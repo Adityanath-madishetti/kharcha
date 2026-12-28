@@ -1,4 +1,4 @@
-import { signOut } from "@/app/login/actions";
+import { SignOutForm } from "./sign-out-form";
 
 // Shown on Home to a demo-mode guest, so it's clear the khata is sample data
 // and how to leave it.
@@ -9,11 +9,11 @@ export function GuestStrip() {
         <b className="font-extrabold">You&apos;re exploring sample data.</b> Add, scan or ask anything. It&apos;s private to you
         and cleared when you leave.
       </p>
-      <form action={signOut}>
+      <SignOutForm>
         <button type="submit" className="min-h-11 flex-none rounded-xl border-2 border-ink bg-white px-3 text-sm font-extrabold text-ink active:translate-y-px">
           Leave
         </button>
-      </form>
+      </SignOutForm>
     </section>
   );
 }
