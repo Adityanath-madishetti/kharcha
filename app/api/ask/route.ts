@@ -11,6 +11,7 @@ import { writeAnswer } from "@/lib/sarvam/ask";
 import { pickVoice } from "@/lib/voice";
 import { currentLang } from "@/lib/i18n/server";
 import { readPrice } from "@/lib/sarvam/price";
+import { overLimit } from "@/lib/usage";
 
 // "Can I afford this?" The price is read from the question by two readers and
 // only a figure the user wrote is used (lib/price.ts, D34), or the price the
@@ -46,6 +47,8 @@ export async function POST(req: Request) {
   if (timesRaw !== undefined && timesRaw !== null && !(Number.isInteger(timesRaw) && timesRaw >= 1 && timesRaw <= MAX_TIMES)) {
     return NextResponse.json({ error: `Pick how many times, from 1 to ${MAX_TIMES}.` }, { status: 400 });
   }
+  const limited = await overLimit("ask");
+  if (limited) return limited;
   const readTimes = askTimes(question);
   const times = typeof timesRaw === "number" ? timesRaw : readTimes && "times" in readTimes ? readTimes.times : 1;
   const daily = typeof timesRaw !== "number" && readTimes != null && "daily" in readTimes;

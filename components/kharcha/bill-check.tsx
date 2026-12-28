@@ -149,7 +149,7 @@ export function BillCheck({ today, userId }: { today: string; userId: string }) 
     const preview = file.type.startsWith("image/") ? URL.createObjectURL(file) : null;
     setPhoto({ kind: "reading", preview });
     try {
-      const blob = await shrink(file);
+      const blob = await shrink(file).catch(() => file); // the server explains a wrong file type
       const body = new FormData();
       body.append("file", blob, blob === file ? file.name : "card.jpg");
       const res = await fetch("/api/vendor/read", { method: "POST", body });

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { transcribe } from "@/lib/sarvam/stt";
 import { safeErrorMessage } from "@/lib/sarvam/client";
 import { currentUserId } from "@/lib/supabase/server";
+import { overLimit } from "@/lib/usage";
 
 // A voice clip in, its text out. Nothing is saved: the text goes back into the
 // box it was spoken for, where the user can read and fix it before anything
@@ -11,7 +12,7 @@ export const maxDuration = 60;
 
 // 30 s of browser-recorded Opus is ~100–300 KB; 3 MB leaves room for
 // uncompressed recorders without letting anyone push large files through.
-const MAX_BYTES = 3 * 1024 * 1024;
+const MAX_BYTES = 1.5 * 1024 * 1024; // 30 s of speech is well under this
 
 export async function POST(req: Request) {
   if (!(await currentUserId())) {
@@ -36,6 +37,8 @@ export async function POST(req: Request) {
   if (audio.type && !audio.type.startsWith("audio/") && !audio.type.startsWith("video/")) {
     return NextResponse.json({ error: "That isn't a voice recording." }, { status: 415 });
   }
+  const limited = await overLimit("voice");
+  if (limited) return limited;
   try {
     const name = audio instanceof File && audio.name ? audio.name : "note.webm";
     const { text, language } = await transcribe(audio, name);

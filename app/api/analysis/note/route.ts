@@ -4,6 +4,7 @@ import { loadAnalysis } from "@/lib/analysis-data";
 import { ANSWER_LANGUAGES, type AnswerLanguage } from "@/lib/ask";
 import { writeNote } from "@/lib/sarvam/analysis";
 import { currentLang } from "@/lib/i18n/server";
+import { overLimit } from "@/lib/usage";
 
 // The Analysis tab's note. The page renders the figures straight away; this
 // works the findings out again on the server (the browser sends nothing but a
@@ -24,6 +25,8 @@ export async function POST(req: Request) {
 
   const { findings, failed } = await loadAnalysis(body?.month === "last" ? "last" : "this");
   if (failed) return NextResponse.json({ error: "Couldn't read your bills just now. Try again in a moment." }, { status: 503 });
+  const limited = await overLimit("note", second ? 2 : 1);
+  if (limited) return limited;
   const [note, other] = await Promise.all([writeNote(findings, lang), second ? writeNote(findings, second) : Promise.resolve(null)]);
   // Only a note the model wrote in that language counts; a fallback is English.
   const also = other?.fromModel && second ? { text: other.text, lang: second } : null;

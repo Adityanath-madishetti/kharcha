@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { readArrangement } from "@/lib/sarvam/vendor";
 import { safeErrorMessage } from "@/lib/sarvam/client";
 import { currentUserId } from "@/lib/supabase/server";
+import { overLimit } from "@/lib/usage";
 
 // How the user describes a delivery arrangement → Sarvam 105B → proposed form
 // fields. Nothing is saved; the user edits the form before the check runs.
@@ -20,6 +21,8 @@ export async function POST(req: Request) {
   const text = typeof body?.text === "string" ? body.text.trim() : "";
   if (!text) return NextResponse.json({ error: "Say or type how the delivery works first." }, { status: 400 });
   if (text.length > 600) return NextResponse.json({ error: "Keep it short: a sentence or two." }, { status: 413 });
+  const limited = await overLimit("note");
+  if (limited) return limited;
   try {
     const arrangement = await readArrangement(text);
     if (!arrangement) return NextResponse.json({ error: "Couldn't follow that. Fill the boxes below instead." }, { status: 422 });

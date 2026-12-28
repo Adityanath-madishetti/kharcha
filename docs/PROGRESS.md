@@ -215,6 +215,13 @@ the conversation. Newest day first.
   forecast, Ask, Knows you, languages, trust rules, the Sarvam products, and
   honest FAQs. Linked from the account menu, the sign-in screen, and a "?" in
   the header of Plan, Ask, Knows you and Analysis.
+- **Usage limits for the public site (D47):** an audit found a 500-page PDF
+  could drain the Sarvam account in one request. Uploads are now checked by
+  their bytes and PDF page count; every AI feature counts against generous
+  per-account daily limits (30 scans, 60 questions, 40 Plan messages, 12 web
+  searches…) and a ₹150-a-day ceiling for the whole app, through one Supabase
+  function. Over a limit, a plain message says when it resets and what still
+  works. Security headers added.
 
 ### Next (Dec 26 — discuss each with the builder before building)
 

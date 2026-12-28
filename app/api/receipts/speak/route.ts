@@ -4,6 +4,7 @@ import { safeErrorMessage } from "@/lib/sarvam/client";
 import { supabaseServer, currentUserId } from "@/lib/supabase/server";
 import { spokenDraft } from "@/lib/spoken";
 import { todayIST } from "@/lib/dates";
+import { overLimit } from "@/lib/usage";
 
 // "Say it": a spoken expense → Sarvam Dictate (dictate-v1) → a draft bill.
 // Nothing is saved here. The draft opens on the confirm-and-correct screen,
@@ -13,7 +14,7 @@ export const maxDuration = 60;
 
 // 30 s of browser-recorded Opus is ~100–300 KB; 3 MB leaves room for
 // uncompressed recorders without letting anyone push large files through.
-const MAX_BYTES = 3 * 1024 * 1024;
+const MAX_BYTES = 1.5 * 1024 * 1024; // 30 s of speech is well under this
 
 // The shops this person has paid most often, so Dictate spells them their way.
 async function knownShops(userId: string): Promise<string[]> {
@@ -57,6 +58,8 @@ export async function POST(req: Request) {
   if (audio.type && !audio.type.startsWith("audio/") && !audio.type.startsWith("video/")) {
     return NextResponse.json({ error: "That isn't a voice recording." }, { status: 415 });
   }
+  const limited = await overLimit("voice");
+  if (limited) return limited;
   try {
     const shops = await knownShops(userId).catch(() => []);
     const name = audio instanceof File && audio.name ? audio.name : "expense.webm";

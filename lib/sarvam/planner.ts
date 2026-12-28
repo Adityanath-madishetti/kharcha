@@ -11,6 +11,7 @@ import { addDays, cleanChange, describeChange, difference, mergeChanges, outlook
 import type { PlanContext } from "@/lib/rehearse-data";
 import { PAGES, pageHref, type PageKey } from "@/lib/plan-pages";
 import type { PlanCard } from "@/lib/plan-cards";
+import { spend } from "@/lib/usage";
 
 // Kharcha's assistant on the Plan tab: Sarvam 105B on Token Factory
 // (POST /v2/chat/completions) running a tool loop over the user's own data.
@@ -210,6 +211,9 @@ export async function runPlanner(opts: {
   // Every number the reply may use: the user's words, earlier turns, the dates
   // in the prompt, small counts, and every tool argument and result.
   const allowed = new Set<number>([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  // Web searches in this one message: at most 2, each counted against the
+  // account's daily web-search limit (each one runs a Sarvam agent).
+  let webSearches = 0;
   const allow = (s: string) => numbersIn(s).forEach((n) => allowed.add(Math.round(n * 100) / 100));
   [opts.message, ...opts.turns.map((t) => t.content), ctx.today, ctx.month].forEach(allow);
   const facts = (v: unknown) => {
@@ -310,6 +314,12 @@ export async function runPlanner(opts: {
       if (name === "search_web") {
         const question = str(args.question, 300);
         if (!question) return JSON.stringify({ error: "question is required" });
+        if (++webSearches > 2) return JSON.stringify({ error: "only 2 web searches per message; answer with what you have" });
+        const quota = await spend("web");
+        if (!quota.ok) {
+          step("Web search not available", quota.message, "Sarvam web search");
+          return JSON.stringify({ error: "the web-search limit is reached; say you can't look things up on the web right now, and answer from the user's own data if you can" });
+        }
         step("Searching the web with Sarvam", question, "Sarvam web search");
         const r = await lookUp(question, ctx.today, (q) => q !== question && step("Searching", q, "Sarvam web search"));
         if (!r) {

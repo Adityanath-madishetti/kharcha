@@ -41,7 +41,9 @@ export function AddFlow({ start, today, todayLabel }: { start: "choose" | "type"
     const preview = file.type.startsWith("image/") ? URL.createObjectURL(file) : null;
     setState({ kind: "reading", preview, startedAt: Date.now() });
     try {
-      const blob = await shrink(file);
+      // If the browser can't open it as a picture, send it as it is: the server
+      // checks the real type and explains what will work.
+      const blob = await shrink(file).catch(() => file);
       const form = new FormData();
       form.append("file", blob, blob === file ? file.name : "receipt.jpg");
       const res = await fetch("/api/receipts/parse", { method: "POST", body: form });
@@ -51,7 +53,7 @@ export function AddFlow({ start, today, todayLabel }: { start: "choose" | "type"
         setState({
           kind: "error",
           preview,
-          title: res.status === 415 ? "That file type won't work" : res.status === 413 ? "That file is too big" : "Couldn't read this",
+          title: res.status === 429 ? "Today's scanning limit is reached" : res.status === 415 ? "That file type won't work" : res.status === 413 ? (body.reason === "pages" ? "That PDF has too many pages" : "That file is too big") : "Couldn't read this",
           message: body.error ?? `Something went wrong (${res.status}).`,
           tips: res.status >= 500,
         });

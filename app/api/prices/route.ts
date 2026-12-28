@@ -5,6 +5,7 @@ import { toEnglish } from "@/lib/sarvam/translate";
 import { safeErrorMessage } from "@/lib/sarvam/client";
 import { currentUserId } from "@/lib/supabase/server";
 import { needsTranslation, normalizeName } from "@/lib/translate-text";
+import { spend } from "@/lib/usage";
 
 // Price check for the confirm screen. Items in, one flag (or null) per item
 // out, plus any English names it had to fetch so the screen can keep them.
@@ -43,7 +44,9 @@ export async function POST(req: Request) {
       ...items.filter((i) => i.name && !i.name_en && needsTranslation(i.name)).map((i) => i.name),
       ...(merchant && !merchantEn && needsTranslation(merchant) ? [merchant] : []),
     ];
-    const got = want.length ? await toEnglish(want) : [];
+    // Over the daily limit, new names stay untranslated; the price check still runs.
+    const allowed = want.length ? (await spend("translate", want.length)).ok : false;
+    const got = allowed ? await toEnglish(want) : [];
     const en = new Map(want.map((t, i) => [t, got[i] ?? ""]));
 
     const names = items.map((i) => i.name_en || (needsTranslation(i.name) ? en.get(i.name) ?? "" : i.name));

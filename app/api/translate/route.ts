@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { toEnglish } from "@/lib/sarvam/translate";
 import { safeErrorMessage } from "@/lib/sarvam/client";
 import { currentUserId } from "@/lib/supabase/server";
+import { overLimit } from "@/lib/usage";
 
 // "Show in English": names in, English names out, same order. Nothing is
 // saved here; the confirm screen keeps both versions until the user saves.
@@ -18,6 +19,8 @@ export async function POST(req: Request) {
   if (!Array.isArray(texts) || texts.length > MAX_TEXTS || texts.some((t) => typeof t !== "string")) {
     return NextResponse.json({ error: "Expected { texts: string[] } with at most 201 names." }, { status: 400 });
   }
+  const limited = await overLimit("translate", new Set(texts).size || 1);
+  if (limited) return limited;
   try {
     const english = await toEnglish(texts.map((t: string) => t.slice(0, MAX_LEN)));
     return NextResponse.json({ english });

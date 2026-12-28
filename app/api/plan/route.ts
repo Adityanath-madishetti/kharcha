@@ -5,6 +5,7 @@ import { monthBounds } from "@/lib/dates";
 import { loadPlanContext } from "@/lib/rehearse-data";
 import { cleanChange, MAX_CHANGES, rehearse, type Change } from "@/lib/rehearse";
 import { MAX_MESSAGE, MAX_TURNS, runPlanner, type PlannerEvent, type PlannerTurn } from "@/lib/sarvam/planner";
+import { overLimit } from "@/lib/usage";
 
 // The Plan tab's chat. Streams one JSON event per line as Sarvam 105B works
 // (each tool it calls, the cards from tool results, plan changes, its reply),
@@ -35,6 +36,8 @@ export async function POST(req: Request) {
     .slice(-MAX_TURNS)
     .map((t: PlannerTurn) => ({ role: t.role, content: t.content.slice(0, 1500) }));
 
+  const limited = await overLimit("plan");
+  if (limited) return limited;
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {

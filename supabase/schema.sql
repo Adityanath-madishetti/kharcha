@@ -139,3 +139,87 @@ alter table public.knowledge drop constraint if exists knowledge_category_check;
 alter table public.knowledge add constraint knowledge_category_check check (category is null or category in ('groceries','vegetables','dining','transport','fuel','bills','rent','shopping','health','education','entertainment','other'));
 alter table public.knowledge drop constraint if exists knowledge_text_length_check;
 alter table public.knowledge add constraint knowledge_text_length_check check (char_length(raw_text) <= 1000 and char_length(coalesce(label, '')) <= 120);
+
+-- ── Dec 28: usage limits (D47) ───────────────────────────────────────────────
+-- The app is public and every AI call spends Sarvam credits. Each account gets
+-- generous daily limits per feature (a judge's review uses a fraction), and the
+-- whole app has a daily ceiling in paise so abuse can't drain the account.
+-- Days are India days. Rows are written only by use_quota().
+create table if not exists public.usage (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  day date not null default (now() at time zone 'Asia/Kolkata')::date,
+  feature text not null,
+  units integer not null default 0 check (units >= 0),
+  primary key (user_id, day, feature)
+);
+create table if not exists public.usage_global (
+  day date primary key,
+  paise numeric not null default 0 check (paise >= 0)
+);
+alter table public.usage enable row level security;
+alter table public.usage_global enable row level security;
+drop policy if exists "read own usage" on public.usage;
+create policy "read own usage" on public.usage for select to authenticated
+  using ((select auth.uid()) = user_id);
+revoke all on public.usage, public.usage_global from anon, authenticated;
+grant select on public.usage to authenticated;
+
+-- use_quota: adds p_units of p_feature for the calling user, atomically, and
+-- the cost to today's app-wide total. Returns 'ok', 'user' (that account's
+-- daily limit is reached) or 'global' (the app's daily ceiling is reached).
+-- Limits and costs live here, not in the app, so a caller can't change them;
+-- one call can add at most the feature's whole daily limit.
+create or replace function public.use_quota(p_feature text, p_units integer)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_day date := (now() at time zone 'Asia/Kolkata')::date;
+  v_limit integer;
+  v_paise numeric;           -- cost of one unit
+  v_ceiling numeric := 15000; -- ₹150 a day across everyone
+  v_ok boolean;
+begin
+  if v_user is null or p_units is null or p_units < 1 then return 'user'; end if;
+  select l, c into v_limit, v_paise from (values
+    ('scan', 30, 100),          -- Doc AI bill read, ₹1 a page
+    ('card', 10, 250),          -- Doc AI monthly card, advanced mode
+    ('voice', 50, 5),           -- Saaras or Dictate, one clip
+    ('ask', 60, 5),             -- Ask: 105B calls
+    ('plan', 40, 30),           -- one Plan chat message: up to 6 rounds of 105B
+    ('web', 12, 100),           -- one web search (Managed Agents)
+    ('note', 60, 2),            -- Knows-you note, arrangement, analysis note
+    ('speak', 20000, 0.2),      -- Bulbul: characters read aloud
+    ('translate', 1000, 1),     -- names translated
+    ('transliterate', 400, 0.1) -- search words transliterated
+  ) as t(f, l, c) where f = p_feature;
+  if v_limit is null or p_units > v_limit then return 'user'; end if;
+
+  insert into public.usage as u (user_id, day, feature, units)
+  values (v_user, v_day, p_feature, p_units)
+  on conflict (user_id, day, feature) do update
+    set units = u.units + excluded.units
+    where u.units + excluded.units <= v_limit
+  returning true into v_ok;
+  if v_ok is null then return 'user'; end if;
+
+  v_ok := null;
+  insert into public.usage_global as g (day, paise)
+  values (v_day, p_units * v_paise)
+  on conflict (day) do update
+    set paise = g.paise + excluded.paise
+    where g.paise + excluded.paise <= v_ceiling
+  returning true into v_ok;
+  if v_ok is null then
+    update public.usage set units = units - p_units
+      where user_id = v_user and day = v_day and feature = p_feature;
+    return 'global';
+  end if;
+  return 'ok';
+end;
+$$;
+revoke execute on function public.use_quota(text, integer) from public, anon;
+grant execute on function public.use_quota(text, integer) to authenticated;

@@ -644,3 +644,34 @@ move around the app, and is not restricted.
 - **Not done:** a guided tour or pop-up tips. They interrupt, and a page the
   user opens when confused is easier to keep correct.
 
+
+### D47 — Daily usage limits and upload checks, now the app is public
+
+- **Why:** a read-only audit (Dec 28) found that one request could drain the
+  Sarvam account: a 500-page PDF (about 100 KB) labelled as a photo would reach
+  Doc AI, which bills per page (₹1,250 in advanced mode). Nothing counted usage,
+  and anyone can make unlimited guest accounts.
+- **Uploads are checked by their bytes**, not the type the browser claims
+  (`lib/file-check.ts`). PDFs: at most 2 pages for bills, 1 for monthly cards.
+  A PDF whose pages can't be counted (compressed object streams) is refused
+  with "upload a photo or screenshot instead": safer than guessing. Doc AI's
+  wait now ends at 50 s, inside the 60 s function limit.
+- **Per-account daily limits, per feature** (India days), sized so a judge's
+  review uses a fraction: 30 bill scans, 10 monthly cards, 50 voice clips, 60
+  Ask questions, 40 Plan messages, 12 web searches (at most 2 per message), 60
+  notes, 20,000 characters read aloud. **A ₹150-a-day ceiling for the whole
+  app**, counted in paise per call.
+- **Where:** `public.usage`, `public.usage_global` and `use_quota()` in
+  `supabase/schema.sql` (approved by the builder). The limits and costs live in
+  the function, so a caller can't change them; one call can add at most a
+  feature's daily limit. Users can read only their own usage and write none.
+  `lib/usage.ts` calls it after the input checks and before Sarvam. Over a
+  limit, the route returns 429 with a sentence saying what happened, when it
+  resets, and what still works. If the counter itself fails, the request goes
+  ahead: a reviewer must never be blocked by it.
+- **Also:** security headers (no framing, nosniff, referrer policy, camera and
+  mic for this site only); sign-up errors no longer pass Supabase's raw text.
+- **Not done:** a server-only Supabase secret key for the counter (needs a new
+  secret on Vercel; the per-call cap makes direct RPC calls no worse than real
+  use); a CSP beyond frame-ancestors (risk of breaking the app the night before
+  judging).

@@ -36,7 +36,13 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
     password,
     options: { emailRedirectTo: `${origin}/auth/callback` },
   });
-  if (error) return { error: error.message };
+  if (error) {
+    // Supabase's own wording can expose internals; keep only what helps the person.
+    if (/already registered|already exists/i.test(error.message)) return { error: "This email may already have an account. Try signing in instead." };
+    if (/password/i.test(error.message)) return { error: "Choose a stronger password: at least 8 characters, not a common one." };
+    if (/rate limit|too many/i.test(error.message)) return { error: "Too many sign-up attempts just now. Wait a few minutes and try again." };
+    return { error: "Couldn't create the account just now. Try again in a moment." };
+  }
   // With email confirmation on, there's no session until the link is clicked.
   if (!data.session) return { notice: "Check your inbox for a link to finish signing up." };
   redirect("/");

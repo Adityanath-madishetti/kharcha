@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { extractMonthly } from "@/lib/sarvam/docai";
 import { safeErrorMessage } from "@/lib/sarvam/client";
 import { currentUserId } from "@/lib/supabase/server";
+import { overLimit } from "@/lib/usage";
+import { checkUpload } from "@/lib/file-check";
 
 // A monthly vendor card photo → Sarvam Doc AI (sarvam-vision-v1) → the per-day
 // marks, rate and amount billed. Nothing is saved; lib/vendor.ts does the check
@@ -9,7 +11,6 @@ import { currentUserId } from "@/lib/supabase/server";
 
 export const maxDuration = 60;
 
-const ACCEPTED = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 const MAX_BYTES = 4 * 1024 * 1024;
 
 export async function POST(req: Request) {
@@ -25,14 +26,17 @@ export async function POST(req: Request) {
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "No photo came through. Try again." }, { status: 400 });
   }
-  if (!ACCEPTED.has(file.type)) {
-    return NextResponse.json({ error: "Upload a photo (JPEG, PNG, WebP) or a PDF." }, { status: 415 });
-  }
   if (file.size > MAX_BYTES) {
     return NextResponse.json({ error: "That file is too large (max 4 MB)." }, { status: 413 });
   }
+  // The real type from the bytes; a PDF may have one page only (advanced mode costs ₹2.50 a page).
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const checked = checkUpload(bytes, 1);
+  if ("error" in checked) return NextResponse.json({ error: checked.error, reason: checked.reason }, { status: checked.status });
+  const limited = await overLimit("card");
+  if (limited) return limited;
   try {
-    const r = await extractMonthly(new Uint8Array(await file.arrayBuffer()), { filename: file.name || "card.jpg", contentType: file.type });
+    const r = await extractMonthly(bytes, { filename: file.name || "card.jpg", contentType: checked.type, timeoutMs: 50_000 });
     return NextResponse.json({ card: r.card, elapsedMs: r.elapsedMs });
   } catch (err) {
     console.error("vendor card read failed:", safeErrorMessage(err));

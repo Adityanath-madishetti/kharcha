@@ -84,7 +84,7 @@ flowchart TB
 
     subgraph supa["Supabase"]
         sbAuth["Supabase Auth<br/>Google, email and password, anonymous guests"]
-        db[("Postgres<br/>5 tables, RLS own rows")]
+        db[("Postgres<br/>5 tables, RLS own rows<br/>+ usage, usage_global and use_quota():<br/>daily limits per account and for the app")]
     end
 
     google["Google OAuth"]
