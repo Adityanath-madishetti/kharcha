@@ -60,8 +60,8 @@ flowchart TB
     user(["Phone browser"])
 
     subgraph vercel["Vercel: Next.js 16 app, functions in bom1 Mumbai"]
-        proxy["proxy.ts<br/>refreshes the Supabase session on every request,<br/>sends signed-out users to /login<br/>(except /login, /auth, /language)"]
-        pages["Server pages<br/>/ home: budget, left to spend, still to come, category bars, recent<br/>/knows: what Kharcha knows<br/>/ask: can I afford this?<br/>/analysis: pace, limits, what moved, paid more<br/>/plan: rehearse the month, plan with Kharcha<br/>/add, /check (monthly bill), /spending, /bills/id, /bills/id/edit<br/>/language: English plus one (cookie)<br/>/login, /login/email"]
+        proxy["proxy.ts<br/>refreshes the Supabase session on every request,<br/>sends signed-out users to /login<br/>(except /login, /auth, /language, /help)"]
+        pages["Server pages<br/>/ home: budget, left to spend, still to come, category bars, recent<br/>/knows: what Kharcha knows<br/>/ask: can I afford this?<br/>/analysis: pace, limits, what moved, paid more<br/>/plan: rehearse the month, plan with Kharcha<br/>/add, /check (monthly bill), /spending, /bills/id, /bills/id/edit<br/>/language: English plus one (cookie)<br/>/login, /login/email<br/>/help: how every tab works (public)"]
         client["Client components<br/>add-flow.tsx: choose, say it, reading, error, confirm<br/>bill-check.tsx: card, arrangement, worked sum<br/>receipt-form.tsx: confirm and correct, Show in English<br/>spending-list.tsx: search (with transliteration) and category filter<br/>knows-input.tsx, card-editor.tsx, knowledge-item.tsx<br/>voice-button.tsx: record up to 30 s<br/>ask-box.tsx: question, verdict, figures, Hear it<br/>analysis-note.tsx: fetches the note<br/>plan-screen.tsx, plan-chat.tsx, plan-cards.tsx, plan-month.tsx: chat, cards, month, calendar, habits"]
         authActions["Server actions<br/>app/login/actions.ts<br/>signIn, signUp, signInWithGoogle, signOut<br/>tryDemo: anonymous guest + demo seed"]
         callback["Route handler<br/>GET /auth/callback<br/>exchangeCodeForSession"]

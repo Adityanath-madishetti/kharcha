@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Band } from "@/components/kharcha/band";
+import { HelpLink } from "@/components/kharcha/help-link";
 import { BottomNav } from "@/components/kharcha/bottom-nav";
 import { PlanScreen } from "@/components/kharcha/plan-screen";
 import { Screen } from "@/components/kharcha/ui";
@@ -19,7 +20,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const subtitle = ctx.budget != null ? `Ask about your money, or plan ${monthName(ctx.month)}` : `Ask about your money · set a budget to plan ${monthName(ctx.month)}`;
   return (
     <Screen>
-      <Band title="Plan with Kharcha" subtitle={subtitle} />
+      <Band title="Plan with Kharcha" subtitle={subtitle} right={<HelpLink section="plan" label="How the Plan tab works" />} />
       <main className="flex flex-1 flex-col gap-4 px-5 pt-1.5">
         {ctx.failed && (
           <p role="alert" className="rounded-[14px] bg-notice px-3.5 py-3 text-[15px] font-medium text-notice-ink">

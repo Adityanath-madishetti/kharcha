@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ChevronDown, ChartColumn, RotateCw, TriangleAlert, Receipt } from "lucide-react";
 import { AnalysisNote } from "@/components/kharcha/analysis-note";
 import { Band } from "@/components/kharcha/band";
+import { HelpLink } from "@/components/kharcha/help-link";
 import { T } from "@/components/kharcha/lang";
 import { BottomNav } from "@/components/kharcha/bottom-nav";
 import { Screen, inr } from "@/components/kharcha/ui";
@@ -40,7 +41,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
 
   return (
     <Screen>
-      <Band title="Analysis" subtitle={subtitle} right={<MonthSwitch view={view} month={month} other={monthName(f.closed ? nextMonth(f.month.start) : f.month.prevStart)} />} />
+      <Band title="Analysis" subtitle={subtitle} right={<><MonthSwitch view={view} month={month} other={monthName(f.closed ? nextMonth(f.month.start) : f.month.prevStart)} /><HelpLink section="analysis" label="How Analysis works" /></>} />
       <main className="flex flex-1 flex-col gap-5 px-5 pt-1.5 pb-6">
         {failed && (
           <p role="alert" className="rounded-[14px] bg-notice px-3.5 py-3 text-[15px] font-medium text-notice-ink">

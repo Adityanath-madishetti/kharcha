@@ -626,3 +626,21 @@ move around the app, and is not restricted.
   over chat completions); data.gov.in mandi prices (needs a personal key, and
   web search covers prices); embeddings (search by words is enough at this size).
 
+### D46 — Explain in the app, at length; a Help page for the whole app
+
+- **Why:** the builder, opening the Plan tab cold, could not tell what the
+  January calendar was, what a "habit" was, or what "Stop" and "Half as often"
+  would do, and read it as January already having happened. Short labels
+  saved space but left a first-time user (and a judge) guessing.
+- **The rule from now on:** any figure Kharcha shows that is not a record
+  says so and says how it was worked out. The forecast is labelled "Forecast",
+  states that January has not happened, and lists each subtraction from the
+  budget, all from `lib/rehearse.ts`. Buttons say what they do ("Try going half
+  as often") and the section says they save nothing.
+- **A public `/help` page** (no sign-in, so a judge can read it from the
+  login screen) covers every tab and the trust rules. It states plainly what
+  the app does not do yet (for example, changing this month's budget). Each
+  tab links to its own section with a "?" in its header.
+- **Not done:** a guided tour or pop-up tips. They interrupt, and a page the
+  user opens when confused is easier to keep correct.
+

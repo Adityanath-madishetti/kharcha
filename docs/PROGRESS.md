@@ -205,6 +205,16 @@ the conversation. Newest day first.
   (1.1 s), cheapest tomatoes (0.8 s), service-charge rule from
   consumeraffairs.gov.in (7.8 s), Telugu "why did December cost more"
   (4.2 s), wedding plan (4.4 s). Tests: 430.
+- **Help page and a forecast that explains itself (D46):** the builder found
+  the January calendar and the "habits" list with "Stop" / "Half as often"
+  buttons unreadable. The forecast now says it is a guess, shows "How Kharcha
+  worked this out" line by line (budget, minus each kind of spending, equals
+  what's left), explains the calendar and its colours, and calls habits
+  "Your regular spending" with a full sentence per place and "Try…" buttons
+  that change only the forecast. New public `/help` page: every tab, the
+  forecast, Ask, Knows you, languages, trust rules, the Sarvam products, and
+  honest FAQs. Linked from the account menu, the sign-in screen, and a "?" in
+  the header of Plan, Ask, Knows you and Analysis.
 
 ### Next (Dec 26 — discuss each with the builder before building)
 

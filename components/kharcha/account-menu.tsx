@@ -80,8 +80,8 @@ export function AccountMenu({
           <DropdownMenuItem asChild className={item}>
             <Link href="/spending" className="no-underline"><BookOpen className="size-[22px]" />All spending</Link>
           </DropdownMenuItem>
-          <DropdownMenuItem disabled className={item}>
-            <CircleHelp className="size-[22px]" />Help
+          <DropdownMenuItem asChild className={item}>
+            <Link href="/help" className="no-underline"><CircleHelp className="size-[22px]" />Help: how Kharcha works</Link>
           </DropdownMenuItem>
         </div>
         <DropdownMenuSeparator className="m-0 border-t-[1.5px] border-dashed border-line bg-transparent" />

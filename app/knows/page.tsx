@@ -1,4 +1,5 @@
 import { Band } from "@/components/kharcha/band";
+import { HelpLink } from "@/components/kharcha/help-link";
 import { T } from "@/components/kharcha/lang";
 import { BottomNav } from "@/components/kharcha/bottom-nav";
 import { KnowledgeItem } from "@/components/kharcha/knowledge-item";
@@ -30,7 +31,7 @@ export default async function KnowsPage() {
 
   return (
     <Screen>
-      <Band title="Knows you" subtitle={empty ? "Tell Kharcha what's coming" : `${k.rows.length} thing${k.rows.length === 1 ? "" : "s"} Kharcha keeps in mind`} />
+      <Band title="Knows you" subtitle={empty ? "Tell Kharcha what's coming" : `${k.rows.length} thing${k.rows.length === 1 ? "" : "s"} Kharcha keeps in mind`} right={<HelpLink section="knows" label="How Knows you works" />} />
       <main className="flex flex-1 flex-col gap-[22px] px-5 pt-2.5 pb-5">
         {(k.committed > 0 || k.setAside > 0) && (
           <p className="rounded-[14px] bg-mint px-3.5 py-3 text-[15px] leading-snug font-medium text-mint-ink">

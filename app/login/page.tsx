@@ -38,6 +38,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           Your ghar ka khata, now in your pocket. Scan a bill, say it or type it, and know where
           every rupee went.
         </p>
+        <Link href="/help?from=login" className="mt-2 self-start text-base font-bold text-plum underline underline-offset-4">
+          How Kharcha works, tab by tab
+        </Link>
 
         <div className="mt-auto flex flex-col gap-2.5 pt-6">
           {message && (
