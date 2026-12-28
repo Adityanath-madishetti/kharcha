@@ -43,6 +43,7 @@ export function AskBox() {
   const spokenIn = useRef<string | null>(null); // language Saaras heard, kept for re-asks
   const [missing, setMissing] = useState<{ suggestion: number | null } | null>(null); // no price found
   const [editing, setEditing] = useState(false);
+  const askId = useRef(0); // the newest ask; older answers' voices are dropped
 
   useEffect(() => () => player.current?.pause(), []);
 
@@ -51,6 +52,7 @@ export function AskBox() {
     const text = q.trim();
     if (!text || asking) return;
     spokenIn.current = language;
+    askId.current++;
     setQuestion(text);
     setAsking(true);
     setError(null);
@@ -79,11 +81,14 @@ export function AskBox() {
 
   async function loadAudio(r: Result) {
     if (r.facts.verdict === "no_budget") return;
+    const id = askId.current;
     setAudio("loading");
     try {
       const res = await fetch("/api/speak", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: r.answer, lang: r.lang }) });
       const body = await res.json().catch(() => null);
+      if (id !== askId.current) return; // asked again meanwhile: this voice is for an old answer
       if (!res.ok || !body?.audio) return setAudio("unavailable");
+      player.current?.pause();
       const el = new Audio(`data:audio/wav;base64,${body.audio}`);
       el.onended = () => setAudio("ready");
       el.onpause = () => setAudio((s) => (s === "playing" ? "ready" : s));
@@ -92,7 +97,7 @@ export function AskBox() {
       // Read it out straight away where the browser allows; otherwise the button does.
       el.play().then(() => setAudio("playing")).catch(() => {});
     } catch {
-      setAudio("unavailable");
+      if (id === askId.current) setAudio("unavailable");
     }
   }
 
@@ -155,7 +160,7 @@ export function AskBox() {
                 <>
                   <dt className="self-center text-muted-ink">{f.times} times</dt>
                   <dd className="flex items-center justify-end gap-2 text-right font-bold tabular-nums">
-                    <button type="button" onClick={() => reask({ times: 1 })} className="text-[13px] font-bold text-plum underline underline-offset-2">Just once</button>
+                    <button type="button" onClick={() => reask({ times: 1 })} className="inline-flex min-h-9 items-center px-1 text-[13px] font-bold text-plum underline underline-offset-2">Just once</button>
                     {inr(f.amount)}
                   </dd>
                 </>
@@ -215,7 +220,7 @@ export function AskBox() {
             Figures from your khata and Knows you.{result.fromModel ? " Sarvam 105B wrote the words." : ""}
           </p>
         </div>
-        <button type="button" onClick={() => { player.current?.pause(); setResult(null); setQuestion(""); }} className={btn.outline}>
+        <button type="button" onClick={() => { askId.current++; player.current?.pause(); setResult(null); setQuestion(""); }} className={btn.outline}>
           Ask something else
         </button>
       </section>

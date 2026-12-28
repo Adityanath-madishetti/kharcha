@@ -62,7 +62,8 @@ Rules:
       ? "\n- Listed payments and goals are already kept aside in the money they can still spend. If you mention one, say it is already kept aside; never suggest they still need to pay or save for it from what is left."
       : ""
   }
-- Notes are things they told Kharcha. Mention one only when it is about this same kind of spending (a note about ordering food bears on food, not on headphones), and never tie a figure to it.${
+- Money already kept aside for goals is separate. Never say this purchase comes out of, or fits within, a goal's money.
+- Notes are things they told Kharcha. If no note is listed, never say "you mentioned" or "your note"; their question is not a note. Mention one only when it is about this same kind of spending (a note about ordering food bears on food, not on headphones), and never tie a figure to it.${
     f.times > 1 ? "\n- It is paid several times: mention the total once." : ""
   }
 - Don't copy the English labels from the facts into another language; say it naturally.
