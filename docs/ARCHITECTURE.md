@@ -3,15 +3,17 @@
 What is built and deployed today, drawn from the code. Planned features are in
 their own section at the end, drawn dashed.
 
-The shipped slice: sign in with Google or email, set a monthly budget, see
-what's left to spend and where the money went by category, add a kharcha by
-photo (Sarvam Vision) or by typing, check and correct every field (with an
-optional "Show in English" from Sarvam Translate), save it, then browse, open,
-edit or delete any bill. On Knows you, tell Kharcha about rent, goals and caps by
-typing or speaking (Saaras), and Sarvam 105B turns the note into cards to confirm.
-On Ask, check a purchase before making it: the figures are worked out from the
-budget, bills and Knows-you cards, 105B words the answer in the question's
-language, and Bulbul reads it aloud.
+The shipped app: sign in with Google or email, or try a private copy of sample
+data as a guest. Add a kharcha by photo or PDF (Sarvam Vision), by voice (Sarvam
+Dictate) or by typing, check every field before saving, and see what's left to
+spend after payments and goal savings. Knows you holds payments, goals, spending
+caps and notes, told by typing or speaking (Saaras) and turned into cards by
+Sarvam 105B. Ask answers "can I afford this?" and Bulbul reads it aloud. Analysis
+explains the month. Plan is a chat on Sarvam 105B (Token Factory) with tools over
+the user's own data, Sarvam Prism and Managed Agents web search, beside a
+forecast of the month. The monthly bill check reads a vendor's card. English plus
+one Indian language throughout (Mayura, Transliterate). Daily usage limits are
+enforced in the database. Every figure is computed in code; the model only words it.
 
 ## 1. System context (C4 level 1)
 

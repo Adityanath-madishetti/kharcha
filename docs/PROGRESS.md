@@ -223,6 +223,16 @@ the conversation. Newest day first.
   function. Over a limit, a plain message says when it resets and what still
   works. Security headers added.
 
+### Dec 29 — Done
+
+- **README and technical notes:** `README.md` is for judges and new users: the
+  live link and sample data first, then languages, how to add spending, the
+  five tabs and what each uses, the four kinds on Knows you with their time
+  windows, how months and knowledge work, what's different, "little things it
+  notices", and the Sarvam products. Technical detail lives separately in
+  `docs/TECHNICAL.md` (stack, Sarvam file map, trust rules, public-site safety,
+  running it), linked from the README's last line. Architecture intro refreshed.
+
 ### Next (Dec 26 — discuss each with the builder before building)
 
 - [ ] Builder: delete the old Sarvam key in the Sarvam dashboard

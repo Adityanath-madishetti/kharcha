@@ -163,6 +163,9 @@ All calls server-side, routed through `lib/sarvam/client.ts`.
 
 - Avoid unnecessary delegation and overlapping file edits.
 
+- Prefer resuming existing subagents for related follow-up
+tasks when their retained context is useful. Spawn fresh
+subagents for independent tasks and unbiased reviews.
 ## Feature Testing
 
 - Test features across diverse, realistic, and unexpected scenarios.
