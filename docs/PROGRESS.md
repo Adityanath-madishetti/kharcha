@@ -151,6 +151,11 @@ the conversation. Newest day first.
   private guest account (Supabase anonymous sign-in) and fills it with the
   demo seed in a few seconds. Guests see a sample-data strip and can leave,
   which deletes their copy. Tests: 279.
+- **Review fixes (D37):** Ask checks spending caps ("₹141 past your Eating
+  out limit"), reads "₹120 a day for 4 days" as ₹480, and only brings up
+  notes that bear on the question; Knows you keeps "once a week"; Analysis
+  shows "Swiggy: 8 orders against 4, same price" and the fees; November stays
+  quiet; Home shows a cap alert. `npm run try:review`. Tests: 308.
 
 ### Next (Dec 26 — discuss each with the builder before building)
 

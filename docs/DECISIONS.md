@@ -402,3 +402,25 @@ password; turned on in the dashboard) and copies the demo seed into it.
   Supabase's per-IP limit on anonymous sign-ins stands in). Guests can scan
   and ask, which spends Sarvam credits, as any new account can.
 
+### D37 — Fixes from an outside review of the demo
+**Dec 28.** A ChatGPT agent used the live demo and reported problems; each was
+checked against the code before acting.
+- **Ask checks caps.** The purchase gets a category (Sarvam's price reader
+  names it, else keywords; the user can change it on the card) and the cap for
+  that category is checked: "affordable, but ₹141 past your Eating out limit".
+- **Repeated prices.** "₹120 a day for 4 days" is ₹120 × 4, read by pattern
+  from the user's words; "a day" with no count is offered as a choice, never
+  assumed. Counts ("4 days") are no longer taken for prices.
+- **Notes keep specifics** ("Swiggy only once a week"), Ask sees the user's
+  own words, and a note reaches only answers about the same kind of spending.
+- **The answer writer gets less.** Payments and goal saving go to 105B only for
+  "Not this month": with them in every answer it folded them into what was
+  left ("₹522, of which ₹4,000 is kept aside"). A reply saying "you
+  mentioned" with no note given is refused; a refused reply gets one retry.
+- **Analysis names the shop behind a rise** (8 Swiggy orders against 4 at the
+  same price) and the fees in that category; a finished month that ended
+  inside the budget with day-to-day spending down stays quiet.
+- Rejected from the review: the ₹100 "replacement meal" in its simulation (an
+  invented figure), praise cards, and the large new ideas (cart inspector,
+  milk-bill reconciliation, bill splitting, regret check-ins) for time.
+
