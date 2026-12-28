@@ -6,6 +6,7 @@ import { MessageCircleQuestion, Pause, Pencil, Volume2 } from "lucide-react";
 import type { AnswerLanguage, AskFacts } from "@/lib/ask";
 import { capBroken, MAX_QUESTION } from "@/lib/ask";
 import { CATEGORIES } from "@/lib/categories";
+import { habitLine } from "@/lib/habits";
 import type { Price } from "@/lib/price";
 import { parseRupees } from "@/lib/budget";
 import { VoiceButton } from "./voice-button";
@@ -186,6 +187,9 @@ export function AskBox() {
                     {f.cap.over != null ? <span className="text-danger">{inr(f.cap.over)} over</span> : <>{inr(f.cap.leftAfter)} left</>}
                   </dd>
                 </>
+              )}
+              {f.habit && (
+                <p className="col-span-2 rounded-[10px] bg-notice px-3 py-2 text-[14px] leading-snug font-medium text-notice-ink">{habitLine(f.habit)}</p>
               )}
               <dt className="text-muted-ink">Left to spend</dt>
               <dd className="text-right font-bold tabular-nums">

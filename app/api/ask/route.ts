@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { currentUserId } from "@/lib/supabase/server";
+import { currentUserId, supabaseServer } from "@/lib/supabase/server";
+import { habitFor, type HabitBill } from "@/lib/habits";
+import { todayIST } from "@/lib/dates";
 import { loadHome } from "@/lib/khata";
 import { loadKnowledge } from "@/lib/knows";
 import { answerLanguage, askFacts, askTimes, guessCategory, MAX_QUESTION, MAX_TIMES } from "@/lib/ask";
@@ -52,10 +54,11 @@ export async function POST(req: Request) {
   }
 
   // The price reader runs alongside the database reads, so it adds no wait.
-  const [home, k, read] = await Promise.all([
+  const [home, k, read, recent] = await Promise.all([
     loadHome(),
     loadKnowledge(),
     typed != null ? Promise.resolve(null) : readPrice(question),
+    recentBills(),
   ]);
   const price: Price =
     typed != null
@@ -94,8 +97,33 @@ export async function POST(req: Request) {
       .filter((r) => r.kind === "context")
       .map((r) => (r.raw_text && r.raw_text.trim() !== (r.label ?? "").trim() ? `${r.label ?? ""} (in their words: ${r.raw_text.trim().slice(0, 160)})` : r.label ?? "")),
   });
+  // Only for a one-off purchase: "₹120 a day for 4 days" isn't a habit check.
+  facts.habit = times === 1 ? habitFor(question, category, recent, todayIST(), read?.shop) : null;
   const lang = answerLanguage(question, spoken);
   const { text, fromModel } = await writeAnswer(question, facts, lang);
   // The fallback answer is English: say so, so it is read in an English voice.
   return NextResponse.json({ question, lang: fromModel ? lang : "en-IN", facts, answer: text, fromModel, price, daily });
+}
+
+// The last ten weeks of bills, for habits ("your 4th Swiggy order in 7 days").
+// RLS limits this to the user's own rows. A failure just means no habit line.
+async function recentBills(): Promise<HabitBill[]> {
+  try {
+    const supabase = await supabaseServer();
+    const since = new Date(Date.parse(`${todayIST()}T00:00:00Z`) - 70 * 86_400_000).toISOString().slice(0, 10);
+    const { data } = await supabase
+      .from("receipts")
+      .select("merchant, merchant_en, category, receipt_date, created_at, total")
+      .or(`receipt_date.gte.${since},and(receipt_date.is.null,created_at.gte.${since})`)
+      .limit(600);
+    return (data ?? []).map((r) => ({
+      merchant: r.merchant,
+      merchant_en: r.merchant_en,
+      category: r.category,
+      date: (r.receipt_date as string | null) ?? String(r.created_at).slice(0, 10),
+      total: Number(r.total) || 0,
+    }));
+  } catch {
+    return [];
+  }
 }

@@ -5,6 +5,7 @@
 
 import type { CommitmentStatus, GoalPlan } from "./knowledge";
 import { categoryLabel, type CategoryKey } from "./categories";
+import type { Habit } from "./habits";
 
 export const MAX_QUESTION = 300;
 
@@ -180,6 +181,7 @@ export type AskFacts = {
   upcoming: { label: string; amount: number; date: string | null }[]; // still to pay this month
   goals: { label: string; perMonth: number }[]; // set aside this month
   notes: string[]; // "keep in mind" cards, with the user's own words
+  habit?: Habit | null; // bought here clearly more often than usual (lib/habits.ts)
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -257,6 +259,7 @@ export function allowedNumbers(f: AskFacts): Set<number> {
     if (u.date) add(Number(u.date.slice(8, 10)));
   }
   for (const g of f.goals) add(g.perMonth);
+  if (f.habit) [f.habit.nth, f.habit.usual, f.habit.weeks, 7].forEach(add);
   for (const n of f.notes) for (const m of asciiDigits(n).match(/\d[\d,]*(?:\.\d+)?/g) ?? []) add(Number(m.replace(/,/g, "")));
   return out;
 }

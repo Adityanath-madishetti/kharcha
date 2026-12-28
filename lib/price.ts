@@ -14,7 +14,7 @@ import { parseRupees } from "./budget";
 
 export const MAX_PRICE = 1e8;
 
-export type ModelReading = { amount: number | null; quote: string; category?: string | null };
+export type ModelReading = { amount: number | null; quote: string; category?: string | null; shop?: string | null };
 
 // Same text both ways, so an honest quote always matches: Indic digits to
 // ASCII, lower case, Unicode NFC, no zero-width joiners (common in Indic

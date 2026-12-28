@@ -2,6 +2,7 @@ import "server-only";
 import { safeErrorMessage, sarvam } from "./client";
 import { CHAT_MODEL } from "./chat";
 import { capBroken, checkAnswer, inventsNote, LANGUAGE_LABEL, plainAnswer, type AnswerLanguage, type AskFacts } from "@/lib/ask";
+import { ordinal } from "@/lib/habits";
 
 // Sarvam 105B writes Ask's answer: two or three sentences around figures that
 // were worked out in lib/ask.ts. It never computes. If its reply carries a
@@ -49,6 +50,11 @@ function factSheet(f: AskFacts): string {
     for (const g of f.goals) lines.push(`- this month's goal saving, already taken out of the money they can still spend: ${g.label} ${inr(g.perMonth)}`);
   }
   for (const n of f.notes) lines.push(`- something you told Kharcha: "${n}"`);
+  if (f.habit) {
+    const h = f.habit;
+    // Worded as it should be said ("you"): written as "they", the model copied it.
+    lines.push(`- a habit from their own bills, to say as: "This would be your ${ordinal(h.nth)} ${h.by === "shop" ? h.label : h.label.toLowerCase()} purchase in 7 days; you usually have ${h.usual == null ? "less than one" : `about ${h.usual}`} a week"`);
+  }
   if (!f.notes.length && !(showsKeptAside(f) && f.upcoming.length + f.goals.length)) lines.push("- no notes: mention no payments, goals or notes");
   return lines.join("\n");
 }
@@ -72,6 +78,7 @@ Rules:
       : ""
   }
 - Never say anything is "kept aside" or "set aside" except a payment or goal listed in the facts as already taken out.
+- If a habit from their bills is listed, you may mention it in one short clause with its figures as given; never call it good or bad.
 - Notes are things they told Kharcha. If no note is listed, never say "you mentioned", "you said" or "your note"; their question is not a note. Never use a note about spending less to say the purchase is fine. Mention one only when it is about this same kind of spending (a note about ordering food bears on food, not on headphones), and never tie a figure to it.${
     f.times > 1 ? "\n- It is paid several times: mention the total once." : ""
   }

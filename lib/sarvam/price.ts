@@ -19,7 +19,7 @@ import { CATEGORIES, isCategory, type CategoryKey } from "@/lib/categories";
 const SYSTEM = `You find the price in a question someone asks before buying something. The question may be in any Indian language, English, or a mix.
 
 Reply with one JSON object only:
-{"amount": number or null, "quote": "the exact words from the question that state the price", "category": one of the category keys below, or null}
+{"amount": number or null, "quote": "the exact words from the question that state the price", "category": one of the category keys below, or null, "shop": "the shop, app or brand they would buy from, in English letters", or null}
 
 Rules:
 - The price is what the thing they want to buy costs. If they also mention money they have, a balance, a salary or a date, ignore those.
@@ -27,26 +27,30 @@ Rules:
 - "amount" is the price in rupees as a plain number: k = 1000, thousand = 1000, lakh = 100000, crore = 10000000; number words count (మూడు వేలు = 3000, दो हज़ार = 2000).
 - If something is paid every day ("120 a day for 4 days"), the price is the amount paid once (120).
 - If there is no price, or you are not sure which figure is the price, use {"amount": null, "quote": ""}.
-- "category": what kind of spending the thing is, from these keys: ${CATEGORIES.map((c) => `${c.key} (${c.hint})`).join("; ")}. Food ordered in or eaten out is dining. null if you can't tell.`;
+- "category": what kind of spending the thing is, from these keys: ${CATEGORIES.map((c) => `${c.key} (${c.hint})`).join("; ")}. Food ordered in or eaten out is dining. null if you can't tell.
+- "shop": only if the question names where they would buy it (స్విగ్గీ → "Swiggy", डी मार्ट → "D-Mart"). null otherwise; never guess one.`;
 
 const EXAMPLES: [string, ModelReading][] = [
   ["Can I afford ₹3,000 headphones?", { amount: 3000, quote: "₹3,000", category: "shopping" }],
   ["kya main 2000 ka phone le sakta hoon", { amount: 2000, quote: "2000", category: "shopping" }],
   ["I have ₹10,000 left, can I buy a ₹500 shirt?", { amount: 500, quote: "₹500", category: "shopping" }],
   ["ఈ నెల మూడు వేలు పెట్టి షూస్ కొనచ్చా?", { amount: 3000, quote: "మూడు వేలు", category: "shopping" }],
+  ["జొమాటోలో 250 కి పిజ్జా ఆర్డర్ చేయొచ్చా?", { amount: 250, quote: "250", category: "dining", shop: "Zomato" }],
   ["Can I spend 150 a day on lunch for the next 5 days?", { amount: 150, quote: "150", category: "dining" }],
   ["salary comes on the 5th, can I get a new phone?", { amount: null, quote: "", category: "shopping" }],
 ];
 
 const TIMEOUT_MS = 3000;
 
-export async function readPrice(question: string): Promise<{ reading: ModelReading | null; ran: boolean; category: CategoryKey | null }> {
+type PriceRead = { reading: ModelReading | null; ran: boolean; category: CategoryKey | null; shop?: string | null };
+
+export async function readPrice(question: string): Promise<PriceRead> {
   const call = sarvam().chat.completions(
     {
       model: CHAT_MODEL,
       reasoning_effort: null as never, // thinking off (D33)
       temperature: 0,
-      max_tokens: 160,
+      max_tokens: 180,
       messages: [
         { role: "system", content: SYSTEM },
         ...EXAMPLES.flatMap(([q, a]) => [
@@ -68,7 +72,9 @@ export async function readPrice(question: string): Promise<{ reading: ModelReadi
     const amount = typeof obj.amount === "number" ? obj.amount : typeof obj.amount === "string" && obj.amount.trim() ? Number(obj.amount) : null;
     const quote = typeof obj.quote === "string" ? obj.quote : "";
     const category = isCategory(obj.category) ? obj.category : null;
-    return { reading: { amount: amount != null && Number.isFinite(amount) ? amount : null, quote }, ran: true, category };
+    // Only used to match the user's own past bills (lib/habits.ts), never shown.
+    const shop = typeof obj.shop === "string" && obj.shop.trim() && obj.shop.trim().toLowerCase() !== "null" ? obj.shop.trim().slice(0, 60) : null;
+    return { reading: { amount: amount != null && Number.isFinite(amount) ? amount : null, quote }, ran: true, category, shop };
   } catch (err) {
     call.catch(() => {}); // don't leave an unhandled rejection behind
     console.warn("price read failed:", safeErrorMessage(err));
