@@ -116,7 +116,7 @@ How the pieces feed each other:
 - **Rehearse the month before you live it.** A forecast built from your own habits, with what-ifs you can try and compare. Sarvam Prism ranks which spending is a want rather than a need when you ask what to cut.
 - **Catches bill mistakes.** Hidden fees, mismatched tax lines, totals that don't add up, and milk billed on days you were away.
 - **Indian languages throughout.** Speak, read and listen in your language, and your bills keep their original script.
-- **No invented numbers.** Every figure is worked out by code from your own data. The AI only writes words around figures it was given, and a sentence with a number it can't back up is removed before you see it.
+- **No invented numbers.** Every figure is worked out by code from your own data. The AI only writes words around figures it was given. A reply stops before the first sentence with a number the code didn't produce, and if even the first sentence fails, you see plain text written by the code instead.
 
 ## Little things it notices
 
@@ -135,7 +135,7 @@ These happen on their own, from your own bills:
 - **Sarvam Vision / Document AI** (`sarvam-vision-v1`): reads bill photos, handwritten slips, screenshots and vendor cards.
 - **Sarvam Dictate** (`dictate-v1`): turns a spoken expense into a bill.
 - **Saaras** (`saaras:v4`): speech to text for Ask, Knows you, Plan and the monthly bill check.
-- **Sarvam 105B** (`sarvam-105b`, on Token Factory): runs the Plan chat and its tools, turns your sentences into Knows-you cards, and writes the answers in Ask and Analysis.
+- **Sarvam 105B** (`sarvam-105b`): runs the Plan chat and its tools (on Token Factory), turns your sentences into Knows-you cards, and writes the answers in Ask and Analysis.
 - **Sarvam Managed Agents web search**: looks things up on the real web for the Plan chat, with sources.
 - **Sarvam Prism** (`sarvam-prism`): judges which regular spending is a want rather than a need.
 - **Mayura translate** (`mayura:v1`): "Show in English", and matching the same item across languages.
