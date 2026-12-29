@@ -92,8 +92,13 @@ describe("checkBill", () => {
     const r = checkBill(swiggy2, all);
     expect(r.findings[0]).toMatchObject({ kind: "adds_up", warn: false });
     const fees = r.findings.filter((f) => f.kind === "charge");
-    expect(fees.map((f) => f.text)).toEqual(["Delivery fee: Delivery fee, ₹39 (16.3% of the items).", "Platform or handling fee: Platform fee, ₹10 (4.2% of the items)."]);
+    expect(fees.map((f) => f.text)).toEqual(["Delivery fee: ₹39 (16.3% of the items).", "Platform or handling fee: Platform fee, ₹10 (4.2% of the items)."]);
     expect(fees[1].warn).toBe(true);
+  });
+  it("never repeats a fee's name as its label (Plan chat showed \"Delivery fee: Delivery fee\")", () => {
+    const b = bill("2026-12-02", "Zomato", 360, [item("Thali", 300), item(" delivery  FEE ", 40, null, null), item("Packing charges", 20, null, null)], "dining");
+    const texts = checkBill(b, [b]).findings.filter((f) => f.kind === "charge").map((f) => f.text);
+    expect(texts).toEqual(["Delivery fee: ₹40 (13.3% of the items).", "Packaging: Packing charges, ₹20 (6.7% of the items)."]);
   });
   it("catches a total that doesn't match the lines", () => {
     const b = bill("2026-12-01", "Kirana", 500, [item("Rice", 300), item("Dal", 150)]);

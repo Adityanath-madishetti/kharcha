@@ -28,7 +28,7 @@ export function BottomNav({ current }: { current: (typeof TABS)[number]["href"] 
               className="flex flex-col items-center justify-center gap-0.5 text-[12px] font-extrabold text-plum min-[360px]:text-[13px]"
             >
               <Icon className="size-[22px]" strokeWidth={2} aria-hidden="true" />
-              <span className="w-full overflow-hidden px-0.5 text-center leading-tight whitespace-nowrap [&>span]:truncate"><T fit>{label}</T></span>
+              <span className="w-full overflow-hidden px-0.5 text-center leading-tight whitespace-nowrap [&>span:first-child]:truncate [&>span:last-child]:whitespace-normal"><T fit>{label}</T></span>
             </span>
           );
         }
@@ -39,7 +39,7 @@ export function BottomNav({ current }: { current: (typeof TABS)[number]["href"] 
             className="flex flex-col items-center justify-center gap-0.5 text-[12px] font-medium text-muted-ink min-[360px]:text-[13px] no-underline hover:text-plum"
           >
             <Icon className="size-[22px]" strokeWidth={2} aria-hidden="true" />
-            <span className="w-full overflow-hidden px-0.5 text-center leading-tight whitespace-nowrap [&>span]:truncate"><T fit>{label}</T></span>
+            <span className="w-full overflow-hidden px-0.5 text-center leading-tight whitespace-nowrap [&>span:first-child]:truncate [&>span:last-child]:whitespace-normal"><T fit>{label}</T></span>
           </Link>
         );
       })}

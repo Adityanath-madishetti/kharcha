@@ -18,7 +18,7 @@ export const useLang = () => useContext(LangContext);
 // (or after it, `inline`). English alone when no language is picked.
 // The text must be listed in lib/i18n/strings.ts (a test checks this).
 // `lang` overrides the picked language (Ask's badge follows the answer's);
-// `fit` keeps the translation to one line, cut with … (the bottom tabs).
+// `fit` keeps the translation to at most two tight lines, cut with … (the bottom tabs).
 export function T({ children, inline = false, lang: forced, fit = false }: { children: string; inline?: boolean; lang?: UiLang; fit?: boolean }) {
   const picked = useLang();
   const lang = forced ?? picked;
@@ -35,7 +35,7 @@ export function T({ children, inline = false, lang: forced, fit = false }: { chi
   return (
     <>
       <span className="block">{children}</span>
-      <span lang={htmlLang(lang)} className={`block text-[0.74em] leading-snug font-semibold opacity-80 ${fit ? "max-w-full truncate" : ""}`}>{other}</span>
+      <span lang={htmlLang(lang)} className={`text-[0.74em] font-semibold opacity-80 ${fit ? "line-clamp-2 max-w-full leading-[1.2] text-balance [overflow-wrap:anywhere]" : "block leading-snug"}`}>{other}</span>
     </>
   );
 }

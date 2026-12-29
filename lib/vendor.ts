@@ -62,8 +62,13 @@ export function qtyText(q: number): string {
   return String(round2(q));
 }
 
+// True when the date falls inside one of the days-away ranges.
+export function awayOn(away: Range[], day: number): boolean {
+  return away.some((r) => day >= r.from && day <= r.to);
+}
+
 export function expectedOn(a: Arrangement, month: string, day: number): number {
-  if (a.away.some((r) => day >= r.from && day <= r.to)) return 0;
+  if (awayOn(a.away, day)) return 0;
   return a.weekdays[weekdayOf(month, day)] ?? a.daily;
 }
 
@@ -113,7 +118,7 @@ export function checkBill(a: Arrangement, card: MonthlyCard, month: string): Che
   const diffs: DayDiff[] = [];
   for (let d = 1; d <= days; d++) {
     const e = expectedOn(a, month, d);
-    const away = a.away.some((r) => d >= r.from && d <= r.to);
+    const away = awayOn(a.away, d);
     if (away) awayDays++;
     else byQty.set(e, (byQty.get(e) ?? 0) + 1);
     expectedQty += e;

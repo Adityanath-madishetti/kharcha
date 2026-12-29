@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkBill, cleanArrangement, dayRuns, daysIn, lastMonth, qtyText, weekdayOf, type Arrangement, type MonthlyCard } from "@/lib/vendor";
+import { awayOn, checkBill, cleanArrangement, dayRuns, daysIn, lastMonth, qtyText, weekdayOf, type Arrangement, type MonthlyCard } from "@/lib/vendor";
 
 // November 2026 starts on a Sunday: Sundays are 1, 8, 15, 22, 29.
 const ARR: Arrangement = { item: "Milk", unit: "litre", daily: 1, weekdays: { sun: 1.5 }, rate: 62, away: [{ from: 10, to: 14 }] };
@@ -140,5 +140,14 @@ describe("cleanArrangement", () => {
   });
   it("returns null with nothing to clean", () => {
     expect(cleanArrangement(null, text)).toBeNull();
+  });
+});
+
+// The /check date grid marks the days away (it used to show them like any other).
+describe("awayOn", () => {
+  it("covers every date in each range, ends included", () => {
+    const away = [{ from: 10, to: 14 }, { from: 28, to: 28 }];
+    expect([9, 10, 12, 14, 15, 27, 28, 29].map((d) => awayOn(away, d))).toEqual([false, true, true, true, false, false, true, false]);
+    expect(awayOn([], 10)).toBe(false);
   });
 });

@@ -6,8 +6,8 @@ import { AlertTriangle, Camera, Check, ChevronDown, ChevronLeft, ImageIcon, Plus
 import type { DraftReceipt } from "@/lib/receipts";
 import { shrink } from "@/lib/shrink-image";
 import {
-  WEEKDAYS, WEEKDAY_LABEL, checkBill, dayRuns, daysIn, groupLabel, isMonth, lastMonth, qtyText,
-  type Arrangement, type MonthlyCard, type Weekday,
+  WEEKDAYS, WEEKDAY_LABEL, awayOn, checkBill, dayRuns, daysIn, groupLabel, isMonth, lastMonth, qtyText,
+  type Arrangement, type MonthlyCard, type Range, type Weekday,
 } from "@/lib/vendor";
 import { Band } from "./band";
 import { T } from "./lang";
@@ -285,7 +285,7 @@ export function BillCheck({ today, userId }: { today: string; userId: string }) 
             <CardSummary photo={photo} month={month} onRetake={() => cameraRef.current?.click()} onPick={() => galleryRef.current?.click()} />
           )}
           {card && (
-            <CardDays card={photo.kind === "read" ? photo.card : card} days={days} unit={form.unit || "unit"} fixed={fixed} open={!!result?.diffs.length} onFix={(d, v) => setFixed((f) => ({ ...f, [d]: v }))} />
+            <CardDays card={photo.kind === "read" ? photo.card : card} days={days} unit={form.unit || "unit"} away={arrangement?.away ?? []} fixed={fixed} open={!!result?.diffs.length} onFix={(d, v) => setFixed((f) => ({ ...f, [d]: v }))} />
           )}
         </section>
 
@@ -460,8 +460,9 @@ function CardSummary({ photo, month, onRetake, onPick }: { photo: Exclude<Photo,
 
 // Every date as Doc AI read it, editable: a misread box is fixed here, the
 // same confirm-and-correct rule as a scanned bill. Open by default when the
-// check finds days that don't line up.
-function CardDays({ card, days, unit, fixed, open, onFix }: { card: MonthlyCard; days: number; unit: string; fixed: Record<number, string>; open: boolean; onFix: (day: number, v: string) => void }) {
+// check finds days that don't line up. Days you were away are marked, and
+// stand out when the card still shows a delivery on them.
+function CardDays({ card, days, unit, away, fixed, open, onFix }: { card: MonthlyCard; days: number; unit: string; away: Range[]; fixed: Record<number, string>; open: boolean; onFix: (day: number, v: string) => void }) {
   const read = new Map((card.days ?? []).map((d) => [Number(d.day), Number(d.quantity)]));
   const marked = [...read.values()].filter((q) => q > 0).length;
   if (!marked) return null;
@@ -478,20 +479,30 @@ function CardDays({ card, days, unit, fixed, open, onFix }: { card: MonthlyCard;
         <div className="grid grid-cols-7 gap-1">
           {Array.from({ length: days }, (_, i) => i + 1).map((d) => {
             const v = fixed[d] ?? (read.get(d) ? qtyText(read.get(d)!) : "");
+            const off = awayOn(away, d);
+            const billed = off && (fixed[d] !== undefined ? !/^\s*0*\s*$/.test(v) : (read.get(d) ?? 0) > 0);
             return (
               <label key={d} className="flex flex-col items-center gap-0.5">
-                <span className="text-[11px] font-semibold text-muted-ink">{d}</span>
+                <span className={`text-[11px] font-semibold ${off ? "text-danger" : "text-muted-ink"}`}>{d}</span>
                 <input
                   inputMode="decimal"
                   value={v}
                   onChange={(e) => onFix(d, e.target.value.slice(0, 4))}
-                  aria-label={`Date ${d}`}
-                  className={`h-11 w-full min-w-0 rounded-md border-[1.5px] px-0 text-center text-[14px] font-semibold outline-none focus:border-ink ${fixed[d] !== undefined ? "border-plum bg-blush/40" : "border-edge bg-cream"}`}
+                  aria-label={`Date ${d}${off ? (billed ? ", away but billed" : ", away") : ""}`}
+                  className={`h-11 w-full min-w-0 rounded-md border-[1.5px] px-0 text-center text-[14px] font-semibold outline-none focus:border-ink ${
+                    fixed[d] !== undefined ? "border-plum bg-blush/40" : billed ? "border-danger bg-notice text-danger" : off ? "border-dashed border-notice-edge bg-notice/60" : "border-edge bg-cream"
+                  }`}
                 />
               </label>
             );
           })}
         </div>
+        {away.length > 0 && (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted-ink">
+            <span className="flex items-center gap-1.5"><span className="size-3 rounded-sm border-[1.5px] border-dashed border-notice-edge bg-notice/60" aria-hidden="true" />Away</span>
+            <span className="flex items-center gap-1.5"><span className="size-3 rounded-sm border-[1.5px] border-danger bg-notice" aria-hidden="true" />Away, but on the card</span>
+          </p>
+        )}
       </div>
     </details>
   );

@@ -219,7 +219,8 @@ export function checkBill(bill: LBill, all: LBill[]) {
     findings.push({
       kind: kind === "Service charge" ? "service_charge" : "charge",
       warn: kind === "Service charge" || kind === "Platform or handling fee",
-      text: `${kind}: ${i.name}, ${inr(Math.abs(i.amount!))}${pct != null ? ` (${pct}% of the items)` : ""}.`,
+      // "Delivery fee: ₹39", not "Delivery fee: Delivery fee, ₹39" when the line already says it.
+      text: `${kind}: ${lc(i.name) === lc(kind) ? "" : `${i.name}, `}${inr(Math.abs(i.amount!))}${pct != null ? ` (${pct}% of the items)` : ""}.`,
     });
   }
 

@@ -232,6 +232,13 @@ the conversation. Newest day first.
   notices", and the Sarvam products. Technical detail lives separately in
   `docs/TECHNICAL.md` (stack, Sarvam file map, trust rules, public-site safety,
   running it), linked from the README's last line. Architecture intro refreshed.
+- **Fixes from a scout of the live site:** a typed entry's Total now adds up
+  its items until you type one (it stayed at 0); the Analysis note in the
+  picked language is a rewrite of the checked English note, with the same
+  figures (none added, none dropped), so the two no longer say different
+  things (D48); long tab labels (Telugu "Knows you") wrap to two lines instead
+  of being cut; Plan's bill check says "Delivery fee: ₹39", not "Delivery fee:
+  Delivery fee"; the monthly-card grid on /check marks the days away.
 
 ### Next (Dec 26 — discuss each with the builder before building)
 
