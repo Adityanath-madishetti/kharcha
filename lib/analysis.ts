@@ -16,6 +16,7 @@ import { spendByCategory, categoryLabel, isCategory, mainCategory, type Category
 import { median, parseQuantity, priceFlag, type Purchase } from "./pricing";
 import { leftToSpend } from "./budget";
 import { monthName } from "./dates";
+import { numbersIn } from "./ask";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -698,6 +699,16 @@ export function noteNumbers(lines: string[]): Set<number> {
     out.add(Math.round(Number(m)));
   }
   return out;
+}
+
+// The note in a second language is the checked English note, rewritten. It
+// must carry the very same figures: none added ("8 Swiggy orders" when the
+// English had none), none dropped (the "₹377 short" a Telugu note once lost).
+export function sameFigures(source: string, rewritten: string): boolean {
+  const key = (n: number) => String(Math.round(n * 100) / 100);
+  const a = new Set(numbersIn(source).map(key));
+  const b = new Set(numbersIn(rewritten).map(key));
+  return a.size === b.size && [...a].every((n) => b.has(n));
 }
 
 export function plainNote(f: Findings): string {

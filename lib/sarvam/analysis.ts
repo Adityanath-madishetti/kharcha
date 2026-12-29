@@ -2,7 +2,7 @@ import "server-only";
 import { safeErrorMessage, sarvam } from "./client";
 import { CHAT_MODEL } from "./chat";
 import { LANGUAGE_LABEL, numbersIn, type AnswerLanguage } from "@/lib/ask";
-import { noteFacts, noteNumbers, plainNote, quietNote, type Findings } from "@/lib/analysis";
+import { noteFacts, noteNumbers, plainNote, quietNote, sameFigures, type Findings } from "@/lib/analysis";
 
 // Sarvam 105B words the Analysis note: two or three sentences about the one
 // finding lib/analysis.ts picked. It is handed the finding as plain lines and
@@ -71,4 +71,38 @@ export async function writeNote(f: Findings, lang: AnswerLanguage = "en-IN"): Pr
     console.error("analysis note: 105B failed:", safeErrorMessage(err));
   }
   return { text: plainNote(f), fromModel: false, quiet: false };
+}
+
+// The note in the language picked on this device. Rewritten from the English
+// note after it passed its checks, not written again from the facts: two
+// separate writings picked different facts (the Telugu dropped "₹377 short"
+// and added "8 Swiggy orders"). It must keep exactly the English figures, and
+// say nothing about a year; anything else and only the English is shown.
+export async function noteIn(english: string, lang: AnswerLanguage): Promise<string | null> {
+  if (lang === "en-IN" || !english) return null;
+  const label = LANGUAGE_LABEL[lang];
+  try {
+    const res = await sarvam().chat.completions(
+      {
+        model: CHAT_MODEL,
+        reasoning_effort: null as never, // a faithful rewrite needs no reasoning (D33)
+        temperature: 0.2,
+        max_tokens: 400,
+        messages: [
+          {
+            role: "system",
+            content: `Rewrite the user's note in ${label}, in ${label} script, the way people speak it day to day (common English words like Swiggy or EMI are fine). Say exactly what the note says: the same facts in the same order, nothing added, nothing left out. Keep every figure exactly as written, with ₹ and digits. Keep months as months. Reply with the ${label} note only.`,
+          },
+          { role: "user", content: english },
+        ],
+      },
+      { timeoutInSeconds: 15, maxRetries: 0 },
+    );
+    const text = (res.choices?.[0]?.message?.content ?? "").replace(/\s+/g, " ").trim().replace(/^["“]|["”]$/g, "");
+    if (text && text.length <= 600 && sameFigures(english, text) && !YEAR.test(text)) return text;
+    console.warn("analysis note: 105B rewrite rejected:", text ? `${lang}: ${text.slice(0, 200)}` : "empty");
+  } catch (err) {
+    console.error("analysis note: 105B rewrite failed:", safeErrorMessage(err));
+  }
+  return null;
 }

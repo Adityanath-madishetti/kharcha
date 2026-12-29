@@ -675,3 +675,17 @@ move around the app, and is not restricted.
   secret on Vercel; the per-call cap makes direct RPC calls no worse than real
   use); a CSP beyond frame-ancestors (risk of breaking the app the night before
   judging).
+
+### D48 — The Analysis note's second language is a rewrite of the English
+**Dec 29.** Amends D43 for the Analysis note (Ask is unchanged). Two separate
+105B writings from the same facts picked different facts: on the live site
+the English said "₹377 short" and the Telugu dropped it and added "8 Swiggy
+orders" instead. Now 105B writes the English note from the facts and it is
+checked as before; then 105B rewrites that note in the picked language
+(`noteIn` in `lib/sarvam/analysis.ts`), told to keep the same facts in the
+same order. The rewrite is shown only if it carries exactly the English
+note's figures, none added and none dropped (`sameFigures` in
+`lib/analysis.ts`), and says nothing about a year; otherwise only the English
+shows. If the English fell back to the plain sentence, that sentence is
+rewritten. Costs the same two calls, now one after the other (about 0.5–1 s
+more). Live run (`npm run try:analysis`): 5 of 5 Telugu rewrites passed.

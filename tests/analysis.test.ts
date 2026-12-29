@@ -5,6 +5,7 @@ import {
   moved,
   noteFacts,
   noteNumbers,
+  sameFigures,
   overpaid,
   pace,
   plainNote,
@@ -423,5 +424,25 @@ describe("overpaid others", () => {
     const o = overpaid(base({ receipts }))!;
     expect(o.top.name).toBe("Tomato");
     expect(o.others).toEqual(["Onion"]);
+  });
+});
+
+// The Telugu note once said different things from the English: it dropped
+// "₹377 short" and added "8 Swiggy orders". It is now a rewrite of the English
+// and must carry exactly its figures.
+describe("sameFigures", () => {
+  const en = "Your money runs out around the 29th, about ₹377 short. Dining is up: ₹2,852 against ₹1,616.";
+  it("accepts the same figures in another script and order", () => {
+    expect(sameFigures(en, "29వ తేదీకి డబ్బులు అయిపోతాయి, సుమారు ₹377 తక్కువ. డైనింగ్ ₹1,616 నుండి ₹2,852 కి పెరిగింది.")).toBe(true);
+    expect(sameFigures(en, "२९ तारीख तक पैसे खत्म, ₹३७७ कम। ₹२,८५२ बनाम ₹१,६१६।")).toBe(true); // Devanagari digits
+  });
+  it("rejects a dropped figure", () => {
+    expect(sameFigures(en, "29వ తేదీకి డబ్బులు అయిపోతాయి. డైనింగ్ ₹1,616 నుండి ₹2,852 కి పెరిగింది.")).toBe(false);
+  });
+  it("rejects an added figure", () => {
+    expect(sameFigures(en, "29వ తేదీ, ₹377 తక్కువ. ₹2,852 vs ₹1,616, 8 Swiggy ఆర్డర్లు.")).toBe(false);
+  });
+  it("rejects a changed figure", () => {
+    expect(sameFigures(en, "29వ తేదీ, ₹380 తక్కువ. ₹2,852 vs ₹1,616.")).toBe(false);
   });
 });

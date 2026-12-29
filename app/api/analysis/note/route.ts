@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { currentUserId } from "@/lib/supabase/server";
 import { loadAnalysis } from "@/lib/analysis-data";
 import { ANSWER_LANGUAGES, type AnswerLanguage } from "@/lib/ask";
-import { writeNote } from "@/lib/sarvam/analysis";
+import { noteIn, writeNote } from "@/lib/sarvam/analysis";
 import { currentLang } from "@/lib/i18n/server";
 import { overLimit } from "@/lib/usage";
 
@@ -17,8 +17,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Sign in to see your analysis." }, { status: 401 });
   }
   const body = req.headers.get("content-type")?.toLowerCase().startsWith("application/json") ? await req.json().catch(() => null) : null;
-  // English always; the note is also written in the language picked on this
-  // device (D43), from the same findings, checked the same way.
+  // English always; the note is also shown in the language picked on this
+  // device (D43), rewritten from the checked English so both say the same (D48).
   const lang: AnswerLanguage = ANSWER_LANGUAGES.includes(body?.lang) ? body.lang : "en-IN";
   const picked = await currentLang();
   const second: AnswerLanguage | null = picked !== lang ? picked : null;
@@ -27,8 +27,10 @@ export async function POST(req: Request) {
   if (failed) return NextResponse.json({ error: "Couldn't read your bills just now. Try again in a moment." }, { status: 503 });
   const limited = await overLimit("note", second ? 2 : 1);
   if (limited) return limited;
-  const [note, other] = await Promise.all([writeNote(findings, lang), second ? writeNote(findings, second) : Promise.resolve(null)]);
-  // Only a note the model wrote in that language counts; a fallback is English.
-  const also = other?.fromModel && second ? { text: other.text, lang: second } : null;
+  const note = await writeNote(findings, lang);
+  // A quiet month has no call at all; otherwise the English note (105B's, or
+  // the plain sentence when that failed) is rewritten, and must keep its figures.
+  const other = second && !note.quiet ? await noteIn(note.text, second) : null;
+  const also = other && second ? { text: other, lang: second } : null;
   return NextResponse.json({ ...note, lang: note.fromModel ? lang : "en-IN", also });
 }

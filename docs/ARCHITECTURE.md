@@ -573,7 +573,7 @@ flowchart LR
     C --> L["root layout: LangProvider"]
     L --> T["T labels: English + translation<br/>from lib/i18n/ui.json"]
     C --> A["POST /api/ask, /api/analysis/note"]
-    A -->|"same facts, two calls"| M["Sarvam 105B<br/>English + the second language"]
+    A -->|"Ask: same facts, two calls<br/>Note: English, then a rewrite (D48)"| M["Sarvam 105B<br/>English + the second language"]
     A -->|"the non-English one"| B["Bulbul (bulbul:v4-flash)<br/>Odia: English voice"]
     S["npm run i18n (offline)"] -->|"label + where it appears"| M2["Sarvam 105B"]
     M2 -->|"checked: script, no Latin, figures"| J["lib/i18n/ui.json (committed)"]
@@ -581,8 +581,10 @@ flowchart LR
 ```
 
 The picker offers English and ten Indian languages (D43). Labels are looked
-up, never translated at run time; answers are written in both languages from
-the same figures and checked like any other answer.
+up, never translated at run time; Ask's answers are written in both languages
+from the same figures and checked like any other answer. The Analysis note is
+written in English, then rewritten in the second language, which must keep
+exactly the English note's figures (D48).
 
 ## 12. Plan: a chat with Kharcha
 

@@ -1,8 +1,8 @@
 // Live check of the Analysis note: builds sample months, runs lib/analysis.ts,
-// and has Sarvam 105B word the note in English and Telugu.
+// has Sarvam 105B word the note in English, then rewrite that in Telugu.
 //   npm run try:analysis
 import { analyse, noteFacts, type AnalysisInput, type AReceipt } from "../lib/analysis";
-import { writeNote } from "../lib/sarvam/analysis";
+import { noteIn, writeNote } from "../lib/sarvam/analysis";
 import { buildDemoSeed, DEMO_BUDGET } from "../lib/demo-seed";
 import { summarize, type KnowledgeRow } from "../lib/knowledge";
 
@@ -49,11 +49,13 @@ for (const [name, input] of scenarios) {
   const f = analyse(input);
   console.log(`\n=== ${name} — driver: ${f.driver?.kind ?? "none"}`);
   for (const l of noteFacts(f)) console.log("  fact:", l);
-  for (const lang of ["en-IN", "te-IN"] as const) {
-    const t0 = Date.now();
-    const note = await writeNote(f, lang);
-    console.log(`  [${lang}] ${note.fromModel ? "105B" : note.quiet ? "quiet" : "FALLBACK"} ${Date.now() - t0}ms: ${note.text}`);
-  }
+  let t0 = Date.now();
+  const note = await writeNote(f, "en-IN");
+  console.log(`  [en-IN] ${note.fromModel ? "105B" : note.quiet ? "quiet" : "FALLBACK"} ${Date.now() - t0}ms: ${note.text}`);
+  if (note.quiet) continue;
+  t0 = Date.now();
+  const te = await noteIn(note.text, "te-IN");
+  console.log(`  [te-IN] ${te ? "105B" : "REJECTED (English only)"} ${Date.now() - t0}ms: ${te ?? ""}`);
 }
 }
 main();
