@@ -76,3 +76,10 @@ export function originLabel(source: string, sourceType: string | null) {
   if (source === "voice") return "spoken";
   return (SOURCE_LABEL[sourceType ?? ""] ?? "photo").toLowerCase();
 }
+
+// The Total box on the confirm screen. A typed or spoken entry that came with
+// no total follows its items (Tomato ₹60 + Onion ₹60 shows ₹120) until the
+// person types a total of their own; a scanned bill shows what the bill said.
+export function shownTotal(typed: string, follows: boolean, itemSum: number) {
+  return follows && typed.trim() === "" && itemSum > 0 ? String(itemSum) : typed;
+}

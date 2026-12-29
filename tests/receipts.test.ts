@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanDraft } from "@/lib/receipts";
+import { cleanDraft, shownTotal } from "@/lib/receipts";
 
 // The server never trusts the client with money: everything is re-validated.
 describe("cleanDraft", () => {
@@ -45,5 +45,23 @@ describe("cleanDraft", () => {
   });
   it("uses the user's category for a total-only entry", () => {
     expect(cleanDraft({ total: 40, category: "transport" }).category).toBe("transport");
+  });
+});
+
+// Add -> Type it: the Total used to stay empty ("0") after adding Tomato ₹60 + Onion ₹60.
+describe("shownTotal", () => {
+  it("follows the items while no total is typed", () => {
+    expect(shownTotal("", true, 120)).toBe("120");
+    expect(shownTotal("  ", true, 60.5)).toBe("60.5");
+  });
+  it("stays empty with no priced items", () => {
+    expect(shownTotal("", true, 0)).toBe("");
+  });
+  it("keeps a total the person typed", () => {
+    expect(shownTotal("150", true, 120)).toBe("150");
+  });
+  it("never fills a scanned bill or an edit", () => {
+    expect(shownTotal("", false, 120)).toBe("");
+    expect(shownTotal("780", false, 120)).toBe("780");
   });
 });

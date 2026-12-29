@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState, useTransition } f
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Check, Mic, Plus, X } from "lucide-react";
 import { saveReceipt, updateReceipt } from "@/app/actions";
-import { type DraftItem, type DraftReceipt, SOURCE_LABEL } from "@/lib/receipts";
+import { type DraftItem, type DraftReceipt, SOURCE_LABEL, shownTotal } from "@/lib/receipts";
 import { CATEGORIES, isCategory } from "@/lib/categories";
 import { needsTranslation } from "@/lib/translate-text";
 import type { PriceFlag } from "@/lib/pricing";
@@ -86,7 +86,12 @@ export function ReceiptForm({
     () => Math.round(rows.reduce((s, r) => s + (toNum(r.amount) ?? 0), 0) * 100) / 100,
     [rows],
   );
-  const totalNum = toNum(total);
+  // A typed or spoken entry with no total: the total adds up the items until
+  // the person types one. Clearing the box hands it back to the items.
+  const follows = mode.kind === "new" && mode.source !== "photo" && initial.total == null;
+  const totalText = shownTotal(total, follows, itemSum);
+  const totalAuto = totalText !== total;
+  const totalNum = toNum(totalText);
   const counted = rows.filter((r) => toNum(r.amount) != null).length;
   const gap = totalNum != null && counted > 0 ? Math.round((totalNum - itemSum) * 100) / 100 : 0;
   const hasGap = Math.abs(gap) >= 0.5;
@@ -206,7 +211,7 @@ export function ReceiptForm({
   function save(force = false) {
     setError(null);
     if (totalNum == null || totalNum <= 0) {
-      setError(total.trim() ? "Enter the total as a number, like 780." : "Add the total amount before saving.");
+      setError(totalText.trim() ? "Enter the total as a number, like 780." : "Add the total amount before saving.");
       document.getElementById("f-total")?.focus();
       return;
     }
@@ -322,12 +327,16 @@ export function ReceiptForm({
             <input
               id="f-total"
               inputMode="decimal"
-              value={total}
+              value={totalText}
               onChange={(e) => setTotal(e.target.value)}
               placeholder="0"
               aria-invalid={error != null && totalNum == null}
+              aria-describedby={totalAuto ? "f-total-note" : undefined}
               className={`${bigField} tabular-nums`}
             />
+            {totalAuto && (
+              <p id="f-total-note" className="text-[13px] text-muted-ink">Adds up the items</p>
+            )}
           </div>
         </div>
 
